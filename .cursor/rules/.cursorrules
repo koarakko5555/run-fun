@@ -1,0 +1,90 @@
+# .cursorrules - イマジナリーフレンズと一緒に走ろう
+
+## プロジェクト概要
+- **目的**: ランニング相棒AIアプリケーション（ハッカソン提出: 2025-09-24）
+- **技術スタック**: Next.js 15 + Node.js/Express + Google Cloud (Cloud Run, Firestore, Vertex AI)
+- **言語**: TypeScript (フロント・API共通)
+- **デプロイ**: Cloud Run (API + Web)
+
+## 開発方針
+
+### 1. コード品質
+- **TypeScript必須**: 型安全性を最優先、any型は禁止
+- **エラーハンドリング**: 全てのAPI呼び出しにtry-catch、Gemini APIタイムアウト8秒
+- **フォールバック**: AI応答失敗時は定型文で応答継続
+- **コスト制御**: 1ユーザー/日5回、出力トークン256以内
+
+### 2. アーキテクチャ
+- **API**: Express + TypeScript、`/api/run`, `/api/feed`, `/healthz`
+- **DB**: Firestore (users, runs, conversations)
+- **認証**: Firebase Auth (Email/Password)
+- **AI**: Vertex AI Gemini 2.0 Text
+
+### 3. データモデル
+```typescript
+// Firestore Collections
+users: { displayName, persona, streak, lastRunAt }
+runs: { userId, date, distance, duration, mood, paceCalc }
+conversations: { userId, runId, userMsg, aiReply, summary1line, createdAt }
+```
+
+### 4. プロンプト設計（固定化）
+- **口調**: フレンドリー常体、一人称で「一緒に走った風」描写
+- **出力**: 50-120字 + [Summary: 継続n日目、前回比、明日提案]
+- **禁止**: 説教、専門用語過多、ネガティブ比較
+- **絵文字**: 最大1つまで
+
+### 5. UI/UX
+- **チャット画面**: ユーザー気泡/AI気泡、当日ミニカード
+- **入力**: 距離/時間/気分（🙂😐🙁）ワンタップ送信
+- **履歴**: 過去7日 + 🔥連続バッジ
+- **テーマ**: ライト/ダーク自動、シンプル2カラム
+
+### 6. 環境・デプロイ
+- **環境変数**: `GCP_PROJECT_ID`, `FIREBASE_API_KEY`, `GEMINI_MODEL`
+- **デプロイ**: `stg` と `prod` 2環境、asia-northeast1
+- **監視**: Cloud Logging + Error Reporting
+
+### 7. テスト要件
+- **E2E**: Playwright最低1本
+- **API**: ユニットテスト3本（/api/run, /api/feed, /healthz）
+- **テストケース**: 短距離/通常/不調の3パターン
+
+### 8. セキュリティ・プライバシー
+- **データ**: メール + 走行ログのみ、位置情報は未取得
+- **認証**: Firebase Auth必須
+- **API**: 認証済みユーザーのみアクセス可能
+
+### 9. パフォーマンス
+- **レスポンス**: API応答3秒以内
+- **DB**: 直近7日履歴のみ取得、要約で短縮
+- **キャッシュ**: 静的リソースは適切にキャッシュ
+
+### 10. コーディング規約
+- **命名**: camelCase (変数), PascalCase (型・クラス), kebab-case (ファイル)
+- **インポート**: 相対パス禁止、絶対パス推奨
+- **コメント**: 日本語、複雑なロジックには必ず説明
+- **コミット**: 日本語、機能単位で細かく
+
+### 11. 緊急時対応
+- **Gemini API障害**: 定型フォールバック応答
+- **Firestore障害**: エラーログ出力、ユーザーに通知
+- **デプロイ失敗**: 前バージョンにロールバック
+
+### 12. 提出要件
+- **GitHub**: 公開リポジトリ、提出時点のタグ作成
+- **デプロイ**: 審査期間中は稼働維持
+- **ドキュメント**: READMEにデプロイ手順記載
+- **動画**: 3分デモ動画、Zenn記事に埋め込み
+
+## 禁止事項
+- 位置情報の取得・保存
+- 個人情報の不適切な収集
+- コスト超過を招く無制限API呼び出し
+- 型安全性を損なうany型の使用
+- エラーハンドリングなしのAPI呼び出し
+
+## 優先順位
+1. **M1-M3**: 基盤構築（Cloud Run + Firestore + 基本API）
+2. **M4-M5**: AI統合 + 本番デプロイ
+3. **M6-M7**: 動画・記事・提出
