@@ -1,6 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import { userService, runService, conversationService } from './database';
+import { generateAIResponse, generateNextSuggestion } from './ai';
+import { RunRequest, RunResponse, FeedResponse } from './types';
 
 // 環境変数の読み込み
 dotenv.config();
@@ -28,6 +31,120 @@ app.get('/api/health', (req, res) => {
     service: 'runner-api',
     version: '1.0.0'
   });
+});
+
+// POST /api/run - ランニング記録とAI応答
+app.post('/api/run', async (req, res) => {
+  try {
+    const { distance, duration, mood }: RunRequest = req.body;
+    
+    // バリデーション
+    if (!distance || !duration || !mood) {
+      return res.status(400).json({
+        error: 'Missing required fields',
+        message: 'distance, duration, and mood are required'
+      });
+    }
+    
+    if (distance <= 0 || duration <= 0) {
+      return res.status(400).json({
+        error: 'Invalid values',
+        message: 'distance and duration must be positive numbers'
+      });
+    }
+    
+    if (!['🙂', '😐', '🙁'].includes(mood)) {
+      return res.status(400).json({
+        error: 'Invalid mood',
+        message: 'mood must be one of: 🙂, 😐, 🙁'
+      });
+    }
+    
+    // 仮のユーザーID（実際の実装では認証から取得）
+    const userId = req.headers['x-user-id'] as string || 'demo-user';
+    const displayName = req.headers['x-display-name'] as string || 'ランナー';
+    
+    // ユーザー作成または取得
+    const user = await userService.createOrGetUser(userId, displayName);
+    
+    // ランニング記録保存
+    const run = await runService.createRun(userId, { distance, duration, mood });
+    
+    // 最近のランニング記録取得
+    const recentRuns = await runService.getRecentRuns(userId, 7);
+    
+    // 連続日数計算
+    const streak = await runService.calculateStreak(userId);
+    
+    // AI応答生成
+    const { reply, summary1line } = await generateAIResponse(
+      { distance, duration, mood },
+      recentRuns,
+      streak
+    );
+    
+    // 会話保存
+    await conversationService.createConversation(
+      userId,
+      run.id,
+      `${distance}km走りました！${duration}分で、気分は${mood}です`,
+      reply,
+      summary1line
+    );
+    
+    // 次の提案生成
+    const nextSuggestion = generateNextSuggestion({ distance, duration, mood }, streak);
+    
+    // ユーザーの連続日数更新
+    await userService.updateUser(userId, {
+      streak,
+      lastRunAt: new Date(),
+    });
+    
+    const response: RunResponse = {
+      reply,
+      summary1line,
+      streak,
+      nextSuggestion,
+    };
+    
+    res.json(response);
+    
+  } catch (error) {
+    console.error('POST /api/run error:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+      message: 'Failed to process run data'
+    });
+  }
+});
+
+// GET /api/feed - 最近の記録と会話取得
+app.get('/api/feed', async (req, res) => {
+  try {
+    const userId = req.headers['x-user-id'] as string || 'demo-user';
+    
+    const [recentRuns, recentConversations, streak] = await Promise.all([
+      runService.getRecentRuns(userId, 7),
+      conversationService.getRecentConversations(userId, 7),
+      runService.calculateStreak(userId),
+    ]);
+    
+    const response: FeedResponse = {
+      recentRuns,
+      recentConversations,
+      streak,
+    };
+    
+    res.json(response);
+    
+  } catch (error) {
+    console.error('GET /api/feed error:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+      message: 'Failed to fetch feed data'
+    });
+  }
 });
 
 // エラーハンドリング
