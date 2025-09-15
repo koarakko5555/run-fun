@@ -122,4 +122,8 @@ firestore-debug.log
 
 # Google Cloud
 .gcloudignore
+.gcloud/
+google-cloud-sdk/
 echo/
+*.json
+service-account-*.json
