@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { submitRun, getFeed, checkHealth, RunRequest } from '../lib/api';
+import { submitRun, getFeed, checkHealth, RunRequest } from '../src/lib/api';
 
 export default function Home() {
   const [runData, setRunData] = useState<RunRequest>({

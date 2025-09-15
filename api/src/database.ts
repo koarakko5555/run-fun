@@ -3,7 +3,7 @@ import { User, Run, Conversation } from './types';
 
 // Firestore インスタンス
 const db = new Firestore({
-  projectId: process.env.GCP_PROJECT_ID,
+  projectId: process.env.GCP_PROJECT_ID || 'run-fun-hackathon-2025',
   // 本番環境ではサービスアカウントキーを使用
   // 開発環境では Application Default Credentials を使用
 });

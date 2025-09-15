@@ -33,6 +33,26 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Firestore接続テストエンドポイント
+app.get('/api/test-firestore', async (req, res) => {
+  try {
+    const { userService } = await import('./database');
+    const testUser = await userService.createOrGetUser('test-user', 'テストユーザー');
+    res.json({
+      status: 'success',
+      message: 'Firestore connection successful',
+      user: testUser
+    });
+  } catch (error) {
+    console.error('Firestore test error:', error);
+    res.status(500).json({
+      status: 'error',
+      message: 'Firestore connection failed',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // POST /api/run - ランニング記録とAI応答
 app.post('/api/run', async (req, res) => {
   try {
@@ -53,7 +73,8 @@ app.post('/api/run', async (req, res) => {
       });
     }
     
-    if (!['🙂', '😐', '🙁'].includes(mood)) {
+    const validMoods = ['🙂', '😐', '🙁', '😊', '😔'];
+    if (!validMoods.includes(mood)) {
       return res.status(400).json({
         error: 'Invalid mood',
         message: 'mood must be one of: 🙂, 😐, 🙁'

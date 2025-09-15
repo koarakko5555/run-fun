@@ -3,7 +3,7 @@ import { Run } from './types';
 
 // Vertex AI インスタンス
 const vertexAI = new VertexAI({
-  project: process.env.GCP_PROJECT_ID,
+  project: process.env.GCP_PROJECT_ID || 'run-fun-hackathon-2025',
   location: 'asia-northeast1',
 });
 
@@ -80,7 +80,7 @@ export async function generateAIResponse(
     });
 
     const response = result.response;
-    const text = response.text();
+    const text = response.candidates?.[0]?.content?.parts?.[0]?.text || '';
     
     // 応答を2行に分割
     const lines = text.trim().split('\n');

@@ -47,7 +47,7 @@ export async function submitRun(data: RunRequest): Promise<RunResponse> {
     headers: {
       'Content-Type': 'application/json',
       'x-user-id': 'demo-user',
-      'x-display-name': 'ランナー',
+      'x-display-name': 'Runner',
     },
     body: JSON.stringify(data),
   });
