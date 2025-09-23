@@ -231,7 +231,9 @@ app.post('/api/run', async (req, res) => {
     
     // 仮のユーザーID（実際の実装では認証から取得）
     const userId = req.headers['x-user-id'] as string || 'demo-user';
-    const displayName = req.headers['x-display-name'] as string || 'ランナー';
+    const displayName = req.headers['x-display-name'] 
+      ? decodeURIComponent(req.headers['x-display-name'] as string)
+      : 'ランナー';
     
     // ユーザー作成または取得
     const user = await userService.createOrGetUser(userId, displayName);
@@ -280,14 +282,28 @@ app.post('/api/run', async (req, res) => {
       console.log('⚠️ Using fallback cheerleader response');
     }
     
-    // 会話保存（応援団の最初のメンバーの応答を代表として保存）
-    const representativeCheerleader = cheerleaders[0];
+    // 会話保存（応援団の4人分の応答を全て保存）
+    const userMessage = `${distance}km走りました！${duration}分で、気分は${mood}です`;
+    
+    // 応援団の4人分のメッセージを先に保存（表示順序のため）
+    for (const cheerleader of cheerleaders) {
+      await conversationService.createConversation(
+        userId,
+        run.id,
+        '', // 応援団メッセージなのでユーザーメッセージは空
+        cheerleader.reply,
+        cheerleader.summary1line,
+        cheerleader // 応援団情報を追加
+      );
+    }
+    
+    // ユーザーメッセージを最後に保存（表示順序で先頭に来るように）
     await conversationService.createConversation(
       userId,
       run.id,
-      `${distance}km走りました！${duration}分で、気分は${mood}です`,
-      representativeCheerleader.reply,
-      representativeCheerleader.summary1line
+      userMessage,
+      '', // ユーザーメッセージなのでAI応答は空
+      ''
     );
     
     // 次の提案生成（目標を考慮）

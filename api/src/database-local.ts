@@ -130,7 +130,8 @@ export const conversationService = {
     runId: string,
     userMsg: string,
     aiReply: string,
-    summary1line: string
+    summary1line: string,
+    cheerleader?: any // 応援団情報（オプション）
   ): Promise<Conversation> {
     const id = generateId('conversation');
     
@@ -143,6 +144,7 @@ export const conversationService = {
       summary1line,
       createdAt: new Date(),
       updatedAt: new Date(),
+      cheerleader, // 応援団情報を追加
     };
     
     localDB.conversations.set(id, newConversation);

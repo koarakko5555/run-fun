@@ -43,13 +43,6 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
           {message}
         </div>
         
-        {summary && !isUser && (
-          <div className="text-xs text-gray-600 mt-3 pt-2 border-t border-gray-200 bg-gray-50 -mx-4 -mb-3 px-4 pb-3 rounded-b-lg">
-            <div className="font-medium text-gray-700 mb-1">📝 サマリー</div>
-            {summary}
-          </div>
-        )}
-        
         {timestamp && (
           <div className={`text-xs mt-2 ${
             isUser ? 'text-blue-100' : 'text-gray-500'

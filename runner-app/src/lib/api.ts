@@ -1,5 +1,5 @@
 // API クライアント
-import { getIdToken } from './auth';
+import { getIdToken, getCurrentUser } from './auth';
 
 const API_BASE_URL = "http://localhost:3002";
 
@@ -47,6 +47,7 @@ export interface FeedResponse {
     summary1line: string;
     createdAt: string;
     updatedAt: string;
+    cheerleader?: CheerleaderResponse; // 応援団情報（オプション）
   }>;
   streak: number;
 }
@@ -78,14 +79,19 @@ export interface GoalResponse {
 // ランニング記録を送信してAI応答を取得
 export async function submitRun(data: RunRequest): Promise<RunResponse> {
   const idToken = await getIdToken();
+  const currentUser = getCurrentUser();
+  
+  if (!currentUser) {
+    throw new Error('ログインが必要です');
+  }
   
   const response = await fetch(`${API_BASE_URL}/api/run`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': idToken ? `Bearer ${idToken}` : '',
-      'x-user-id': 'demo-user', // 後でFirebase UIDに置き換え
-      'x-display-name': 'Runner',
+      'x-user-id': currentUser.id,
+      'x-display-name': encodeURIComponent(currentUser.displayName),
     },
     body: JSON.stringify(data),
   });
@@ -101,11 +107,16 @@ export async function submitRun(data: RunRequest): Promise<RunResponse> {
 // フィードデータを取得
 export async function getFeed(): Promise<FeedResponse> {
   const idToken = await getIdToken();
+  const currentUser = getCurrentUser();
+  
+  if (!currentUser) {
+    throw new Error('ログインが必要です');
+  }
   
   const response = await fetch(`${API_BASE_URL}/api/feed`, {
     headers: {
       'Authorization': idToken ? `Bearer ${idToken}` : '',
-      'x-user-id': 'demo-user', // 後でFirebase UIDに置き換え
+      'x-user-id': currentUser.id,
     },
   });
 
@@ -131,11 +142,16 @@ export async function checkHealth(): Promise<{ status: string }> {
 // 目標取得
 export async function getGoal(): Promise<GoalResponse> {
   const idToken = await getIdToken();
+  const currentUser = getCurrentUser();
+  
+  if (!currentUser) {
+    throw new Error('ログインが必要です');
+  }
   
   const response = await fetch(`${API_BASE_URL}/api/goal`, {
     headers: {
       'Authorization': idToken ? `Bearer ${idToken}` : '',
-      'x-user-id': 'demo-user',
+      'x-user-id': currentUser.id,
     },
   });
 
@@ -150,13 +166,18 @@ export async function getGoal(): Promise<GoalResponse> {
 // 目標設定・更新
 export async function setGoal(data: GoalRequest): Promise<GoalResponse> {
   const idToken = await getIdToken();
+  const currentUser = getCurrentUser();
+  
+  if (!currentUser) {
+    throw new Error('ログインが必要です');
+  }
   
   const response = await fetch(`${API_BASE_URL}/api/goal`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': idToken ? `Bearer ${idToken}` : '',
-      'x-user-id': 'demo-user',
+      'x-user-id': currentUser.id,
     },
     body: JSON.stringify(data),
   });

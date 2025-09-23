@@ -31,6 +31,7 @@ export interface Conversation {
   summary1line: string;
   createdAt: Date;
   updatedAt: Date;
+  cheerleader?: CheerleaderResponse; // 応援団情報（オプション）
 }
 
 // 応援団キャラクター定義

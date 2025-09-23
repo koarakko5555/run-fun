@@ -69,20 +69,6 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
   // 新しいメッセージの処理（応援団対応）
   useEffect(() => {
     if (newMessage && newMessage.cheerleaders && Array.isArray(newMessage.cheerleaders)) {
-      // まずユーザーメッセージを表示
-      const userConversation: ConversationData = {
-        id: `temp-user-${Date.now()}`,
-        userId: 'demo-user',
-        runId: 'temp-run',
-        userMsg: newMessage.userMsg,
-        aiReply: '', // 応援団メッセージは別途表示
-        summary1line: '',
-        createdAt: newMessage.timestamp,
-        updatedAt: newMessage.timestamp,
-      };
-
-      setConversations(prev => [userConversation, ...prev]);
-      
       // 応援団メッセージを1秒間隔で順次表示
       setIsShowingCheerleaders(true);
       setDisplayingCheerleaders([]);
@@ -93,26 +79,21 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
           
           // 最後のメッセージの場合
           if (index === newMessage.cheerleaders.length - 1) {
-            setTimeout(() => {
-              // 応援団メッセージを永続的な会話履歴に追加
-              const cheerleaderConversations = newMessage.cheerleaders.map((c, i) => ({
-                id: `temp-cheerleader-${Date.now()}-${i}`,
-                userId: 'demo-user',
-                runId: 'temp-run',
-                userMsg: '', // 応援団メッセージなのでユーザーメッセージは空
-                aiReply: c.reply,
-                summary1line: c.summary1line,
-                createdAt: newMessage.timestamp,
-                updatedAt: newMessage.timestamp,
-                cheerleader: c // 応援団情報を追加
-              }));
-              
-              // 会話履歴に応援団メッセージを追加
-              setConversations(prev => [...cheerleaderConversations, ...prev]);
-              
-              // 一時表示をクリア
-              setIsShowingCheerleaders(false);
-              setDisplayingCheerleaders([]);
+            setTimeout(async () => {
+              // 会話履歴を再取得して永続化されたデータを反映
+              try {
+                const feed = await getFeed();
+                setConversations(feed.recentConversations || []);
+                
+                // 永続化されたデータが取得できたら一時表示をクリア
+                setIsShowingCheerleaders(false);
+                setDisplayingCheerleaders([]);
+              } catch (err) {
+                console.warn('会話履歴の再取得に失敗:', err);
+                // エラーの場合も一時表示をクリア
+                setIsShowingCheerleaders(false);
+                setDisplayingCheerleaders([]);
+              }
               
               if (onNewMessageProcessed) {
                 onNewMessageProcessed();
@@ -188,7 +169,6 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
                       message={conversation.aiReply}
                       isUser={false}
                       timestamp={conversation.createdAt}
-                      summary={conversation.summary1line}
                     />
                   )
                 )}
