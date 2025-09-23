@@ -12,8 +12,7 @@ export default function Home() {
   const router = useRouter();
   const [runData, setRunData] = useState<RunRequest>({
     distance: 0,
-    duration: 0,
-    mood: '🙂'
+    duration: 0
   });
   const [isLoading, setIsLoading] = useState(false);
   const [response, setResponse] = useState<any>(null);
@@ -55,10 +54,10 @@ export default function Home() {
   // ローディング中
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-indigo-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">読み込み中...</p>
+          <div className="animate-spin rounded-full h-32 w-32 border-b-4 border-pink-400 mx-auto mb-6"></div>
+          <p className="text-gray-600 font-medium text-lg">読み込み中...</p>
         </div>
       </div>
     );
@@ -79,7 +78,7 @@ export default function Home() {
       setResponse(result);
       
       // チャット用のメッセージを作成
-      const userMessage = `${runData.distance}km走りました！${runData.duration}分で、気分は${runData.mood}です`;
+      const userMessage = `${runData.distance}km走りました！${runData.duration}分です`;
       setNewChatMessage({
         userMsg: userMessage,
         cheerleaders: result.cheerleaders,
@@ -95,54 +94,22 @@ export default function Home() {
 
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 pt-4 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-indigo-50 pt-6 px-4">
       <div className="max-w-4xl mx-auto">
-        {/* ヘッダーナビゲーション */}
-        <div className="flex justify-between items-center mb-8">
-          <div className="text-center flex-1">
-            <h1 className="text-5xl font-bold text-gray-800 mb-2">
-              Hello {user.displayName || 'Friend'}! 👋
-            </h1>
-            <p className="text-xl text-gray-600">
-              イマジナリーフレンズと一緒に走ろう
-            </p>
-          </div>
-          
-          {/* ナビゲーションメニュー */}
-          <div className="flex space-x-4">
-            <Link
-              href="/cheerleaders"
-              className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm hover:shadow-md transition-shadow border border-gray-200 hover:border-gray-300"
-            >
-              🎭 応援団設定
-            </Link>
-            <Link
-              href="/settings"
-              className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm hover:shadow-md transition-shadow border border-gray-200 hover:border-gray-300"
-            >
-              ⚙️ 設定
-            </Link>
-            <button
-              onClick={() => signOut()}
-              className="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition-colors"
-            >
-              ログアウト
-            </button>
-          </div>
-        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* 左側: 入力フォーム */}
           <div className="space-y-6">
             {/* 入力フォーム */}
-            <div className="bg-white rounded-lg shadow-lg p-6">
-              <h2 className="text-2xl font-semibold text-gray-700 mb-6">
-                🏃‍♂️ ランニング記録
+            <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl shadow-pink-100/50 p-8 border border-pink-100/50">
+              <h2 className="text-2xl font-semibold text-gray-800 mb-8 font-medium flex items-center gap-2">
+                <img src="/images/top-icon.png" alt="ランニングアイコン" className="w-6 h-6" />
+                ランニング記録
               </h2>
               
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-3">
                     距離 (km)
                   </label>
                   <input
@@ -151,13 +118,13 @@ export default function Home() {
                     min="0"
                     value={runData.distance || ''}
                     onChange={(e) => setRunData({...runData, distance: parseFloat(e.target.value) || 0})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 placeholder-gray-500"
+                    className="w-full px-4 py-3 border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-pink-300 text-gray-800 placeholder-gray-400 bg-white/50 transition-all duration-200"
                     placeholder="例: 5.2"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-3">
                     時間 (分)
                   </label>
                   <input
@@ -165,100 +132,60 @@ export default function Home() {
                     min="0"
                     value={runData.duration || ''}
                     onChange={(e) => setRunData({...runData, duration: parseInt(e.target.value) || 0})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 placeholder-gray-500"
+                    className="w-full px-4 py-3 border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-pink-300 text-gray-800 placeholder-gray-400 bg-white/50 transition-all duration-200"
                     placeholder="例: 30"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    気分
-                  </label>
-                  <div className="flex space-x-4">
-                    {['🙂', '😐', '🙁'].map((mood) => (
-                      <button
-                        key={mood}
-                        type="button"
-                        onClick={() => setRunData({...runData, mood: mood as '🙂' | '😐' | '🙁'})}
-                        className={`text-3xl p-2 rounded-lg border-2 ${
-                          runData.mood === mood 
-                            ? 'border-blue-500 bg-blue-50' 
-                            : 'border-gray-300 hover:border-gray-400'
-                        }`}
-                      >
-                        {mood}
-                      </button>
-                    ))}
-                  </div>
-                </div>
 
                 <button
                   type="submit"
                   disabled={isLoading || runData.distance <= 0 || runData.duration <= 0}
-                  className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                  className="w-full bg-gradient-to-r from-pink-400 to-purple-500 text-white py-3 px-6 rounded-xl hover:from-pink-500 hover:to-purple-600 disabled:from-gray-300 disabled:to-gray-400 disabled:cursor-not-allowed font-medium shadow-lg shadow-pink-200/50 transition-all duration-200 transform hover:scale-105 disabled:scale-100"
                 >
-                  {isLoading ? '送信中...' : '記録を送信'}
+                  {isLoading ? '送信中...' : 'みんなに伝える！'}
                 </button>
               </form>
             </div>
 
-            {/* ステータス表示 */}
-            {response && (
-              <div className="bg-white rounded-lg shadow-lg p-6">
-                <h3 className="text-lg font-semibold text-gray-700 mb-4">📊 記録サマリー</h3>
-                
-                <div className="space-y-3">
-                  <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3">
-                    <div className="text-sm text-yellow-800 font-medium">連続日数</div>
-                    <div className="text-yellow-700">🔥 {response.streak}日連続！</div>
-                  </div>
-
-                  <div className="bg-green-50 border border-green-200 rounded-md p-3">
-                    <div className="text-sm text-green-800 font-medium">次の提案</div>
-                    <div className="text-green-700 text-sm">{response.nextSuggestion}</div>
-                  </div>
-                </div>
-              </div>
-            )}
 
             {/* エラー表示 */}
             {error && (
-              <div className="bg-red-50 border border-red-200 rounded-md p-4">
-                <p className="text-red-800">エラー: {error}</p>
+              <div className="bg-gradient-to-r from-red-50 to-pink-50 border border-red-200/50 rounded-xl p-4 shadow-sm">
+                <p className="text-red-800 font-medium">エラー: {error}</p>
               </div>
             )}
 
             {/* 応援団情報 */}
-            <div className="bg-white rounded-lg shadow-lg p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-700">🎭 応援団</h3>
+            <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl shadow-pink-100/50 p-8 border border-pink-100/50">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-lg font-semibold text-gray-800 font-medium flex items-center gap-2">
+                  <img src="/images/cheer.png" alt="応援団アイコン" className="w-5 h-5" />
+{user?.displayName || 'ランナー'}応援団
+                </h3>
                 <Link
                   href="/cheerleaders"
-                  className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                  className="text-pink-600 hover:text-pink-800 text-sm font-medium transition-colors duration-200"
                 >
                   管理 →
                 </Link>
               </div>
               
               {cheerleadersLoading ? (
-                <div className="text-center py-4">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500 mx-auto mb-2"></div>
-                  <p className="text-gray-500 text-sm">読み込み中...</p>
+                <div className="text-center py-6">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-pink-400 mx-auto mb-3"></div>
+                  <p className="text-gray-500 text-sm font-medium">読み込み中...</p>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div className="text-sm text-gray-600 mb-3">
-                    表示中: {userCheerleaders.filter(c => c.isActive).length}人 / 合計: {userCheerleaders.length}人
-                  </div>
-                  
                   <div className="flex flex-wrap gap-2">
                     {userCheerleaders.slice(0, 4).map((cheerleader) => (
                       <div
                         key={cheerleader.id}
-                        className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-sm ${
+                        className={`flex items-center space-x-3 px-4 py-3 rounded-xl text-sm transition-all duration-200 ${
                           cheerleader.isActive 
-                            ? 'bg-blue-50 border border-blue-200' 
-                            : 'bg-gray-50 border border-gray-200'
+                            ? 'bg-gradient-to-r from-pink-50 to-purple-50 border border-pink-200/50 shadow-sm' 
+                            : 'bg-gradient-to-r from-gray-50 to-gray-100 border border-gray-200/50'
                         }`}
                       >
                         <div className="relative">
@@ -278,25 +205,25 @@ export default function Home() {
                           )}
                         </div>
                         <span className={`font-medium ${
-                          cheerleader.isActive ? 'text-blue-800' : 'text-gray-600'
+                          cheerleader.isActive ? 'text-pink-800' : 'text-gray-600'
                         }`}>
                           {cheerleader.name}
                         </span>
                       </div>
                     ))}
                     {userCheerleaders.length > 4 && (
-                      <div className="flex items-center px-3 py-2 rounded-lg bg-gray-100 text-gray-600 text-sm">
+                      <div className="flex items-center px-4 py-3 rounded-xl bg-gradient-to-r from-gray-100 to-gray-200 text-gray-600 text-sm font-medium">
                         +{userCheerleaders.length - 4}人
                       </div>
                     )}
                   </div>
                   
                   {userCheerleaders.length === 0 && (
-                    <div className="text-center py-4">
-                      <p className="text-gray-500 text-sm mb-2">応援団が登録されていません</p>
+                    <div className="text-center py-6">
+                      <p className="text-gray-500 text-sm mb-3 font-medium">応援団が登録されていません</p>
                       <Link
                         href="/cheerleaders"
-                        className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                        className="text-pink-600 hover:text-pink-800 text-sm font-medium transition-colors duration-200"
                       >
                         最初の応援団を作成 →
                       </Link>
@@ -313,6 +240,7 @@ export default function Home() {
             <ChatContainer 
               newMessage={newChatMessage}
               onNewMessageProcessed={() => setNewChatMessage(null)}
+              userDisplayName={user?.displayName}
             />
           </div>
         </div>

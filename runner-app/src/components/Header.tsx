@@ -14,7 +14,7 @@ export const Header: React.FC = () => {
   }
 
   return (
-    <header className="bg-white shadow-md border-b border-gray-200">
+    <header className="bg-white/90 backdrop-blur-sm shadow-lg shadow-pink-100/30 border-b border-pink-100/50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           {/* ロゴ・タイトル */}
@@ -23,85 +23,30 @@ export const Header: React.FC = () => {
               onClick={() => router.push('/')}
               className="flex items-center space-x-2 hover:opacity-80 transition-opacity"
             >
-              <span className="text-2xl">🏃‍♂️</span>
-              <h1 className="text-xl font-bold text-gray-800">Run Fun</h1>
+              <img src="/images/top-icon.png" alt="ランニングアイコン" className="w-8 h-8" />
+              <h1 className="text-xl font-bold text-gray-800">らんらんるんるん</h1>
             </button>
           </div>
 
           {/* ナビゲーションメニュー */}
-          <nav className="hidden md:flex items-center space-x-4">
+          <div className="flex space-x-3">
             <button
-              onClick={() => router.push('/goals')}
-              className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+              onClick={() => router.push('/cheerleaders')}
+              className="bg-white/80 backdrop-blur-sm text-gray-700 px-4 py-2 rounded-xl shadow-lg shadow-pink-100/50 hover:shadow-xl hover:shadow-pink-200/50 transition-all duration-200 border border-pink-100/50 hover:border-pink-200/50 font-medium"
             >
-              <span>🎯</span>
-              <span>目標</span>
+              <img src="/images/cheer.png" alt="応援団アイコン" className="w-4 h-4 mr-1 inline" />応援団設定
             </button>
             <button
               onClick={() => router.push('/settings')}
-              className="flex items-center space-x-1 px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+              className="bg-white/80 backdrop-blur-sm text-gray-700 px-4 py-2 rounded-xl shadow-lg shadow-pink-100/50 hover:shadow-xl hover:shadow-pink-200/50 transition-all duration-200 border border-pink-100/50 hover:border-pink-200/50 font-medium"
             >
-              <span>⚙️</span>
-              <span>設定</span>
+              ⚙️ 設定
             </button>
-          </nav>
-
-          {/* ユーザー情報とログアウト */}
-          <div className="flex items-center space-x-4">
-            {/* ユーザー名 */}
-            <div className="hidden sm:block text-sm text-gray-600">
-              こんにちは、<span className="font-medium text-gray-800">{user.displayName || 'ユーザー'}</span>さん
-            </div>
-            
-            {/* ログアウトボタン */}
             <button
               onClick={() => signOut()}
-              className="inline-flex items-center px-3 py-2 border border-red-300 rounded-md text-sm font-medium text-red-700 bg-white hover:bg-red-50 hover:border-red-400 transition-colors"
+              className="bg-gradient-to-r from-red-400 to-pink-500 text-white px-4 py-2 rounded-xl hover:from-red-500 hover:to-pink-600 transition-all duration-200 shadow-lg shadow-red-200/50 hover:shadow-xl hover:shadow-red-300/50 font-medium"
             >
-              <span className="mr-1">🚪</span>
-              <span>ログアウト</span>
-            </button>
-
-            {/* モバイル用メニューボタン */}
-            <div className="md:hidden">
-              <button
-                onClick={() => {
-                  const menu = document.getElementById('mobile-menu');
-                  menu?.classList.toggle('hidden');
-                }}
-                className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 transition-colors"
-              >
-                <span className="sr-only">メニューを開く</span>
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* モバイル用メニュー */}
-        <div id="mobile-menu" className="md:hidden hidden border-t border-gray-200">
-          <div className="px-2 pt-2 pb-3 space-y-1 bg-gray-50">
-            <button
-              onClick={() => {
-                router.push('/goals');
-                document.getElementById('mobile-menu')?.classList.add('hidden');
-              }}
-              className="flex items-center space-x-2 w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-            >
-              <span>🎯</span>
-              <span>目標</span>
-            </button>
-            <button
-              onClick={() => {
-                router.push('/settings');
-                document.getElementById('mobile-menu')?.classList.add('hidden');
-              }}
-              className="flex items-center space-x-2 w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50 transition-colors"
-            >
-              <span>⚙️</span>
-              <span>設定</span>
+              ログアウト
             </button>
           </div>
         </div>

@@ -205,7 +205,12 @@ export default function GoalsPage() {
                     disabled={isLoading}
                     className="bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 disabled:bg-gray-400 transition-colors"
                   >
-                    {isLoading ? '処理中...' : '🎉 達成！'}
+                    {isLoading ? '処理中...' : (
+                      <span className="flex items-center gap-1">
+                        <img src="/images/chat.png" alt="チャットアイコン" className="w-4 h-4" />
+                        達成！
+                      </span>
+                    )}
                   </button>
                 </div>
               </div>

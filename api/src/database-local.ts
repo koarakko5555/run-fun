@@ -62,7 +62,6 @@ export const runService = {
   async createRun(userId: string, runData: {
     distance: number;
     duration: number;
-    mood: '🙂' | '😐' | '🙁';
   }): Promise<Run> {
     const id = generateId('run');
     const paceCalc = runData.duration / runData.distance; // min/km
@@ -73,7 +72,6 @@ export const runService = {
       date: new Date(),
       distance: runData.distance,
       duration: runData.duration,
-      mood: runData.mood,
       paceCalc,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -255,10 +253,10 @@ export const cheerleaderService = {
 
   // 応援団作成
   async createCheerleader(userId: string, cheerleaderData: CheerleaderRequest): Promise<UserCheerleader> {
-    // 最大5人までチェック
+    // 最大6人までチェック
     const existingCheerleaders = await this.getUserCheerleaders(userId);
-    if (existingCheerleaders.length >= 5) {
-      throw new Error('応援団は最大5人までです');
+    if (existingCheerleaders.length >= 6) {
+      throw new Error('応援団は最大6人までです');
     }
 
     // 名前の重複チェック

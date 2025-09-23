@@ -21,7 +21,7 @@ const PROMPT_TEMPLATE = `
 2. [Summary: 継続n日目、前回比、明日の軽い提案]
 
 考慮材料：
-- 今日の記録: {distance}km / {duration}分 / 気分:{mood}
+- 今日の記録: {distance}km / {duration}分
 - 直近7日要約: {recent_runs_summary}
 - 連続日数: {streak}日
 
@@ -38,16 +38,8 @@ export function createRecentRunsSummary(runs: Run[]): string {
   const totalDuration = runs.reduce((sum, run) => sum + run.duration, 0);
   const avgPace = totalDuration / totalDistance;
   
-  const moodCounts = runs.reduce((counts, run) => {
-    counts[run.mood] = (counts[run.mood] || 0) + 1;
-    return counts;
-  }, {} as Record<string, number>);
   
-  const dominantMood = Object.entries(moodCounts).reduce((a, b) => 
-    moodCounts[a[0]] > moodCounts[b[0]] ? a : b
-  )[0];
-  
-  return `直近${runs.length}日間: 合計${totalDistance.toFixed(1)}km、平均ペース${avgPace.toFixed(1)}分/km、気分は${dominantMood}が多め`;
+  return `直近${runs.length}日間: 合計${totalDistance.toFixed(1)}km、平均ペース${avgPace.toFixed(1)}分/km`;
 }
 
 // タイムアウト処理用のPromiseラッパー
@@ -63,10 +55,10 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 // 単一キャラクターのフォールバック応答を生成
 function generateCheerleaderFallbackResponse(
   cheerleaderId: string,
-  runData: { distance: number; duration: number; mood: string },
+  runData: { distance: number; duration: number },
   streak: number
 ): { reply: string; summary1line: string } {
-  const { distance, duration, mood } = runData;
+  const { distance, duration } = runData;
   
   // キャラクター別のフォールバック応答
   const fallbacks: Record<string, { good: string; neutral: string; bad: string }> = {
@@ -95,9 +87,10 @@ function generateCheerleaderFallbackResponse(
   const cheerleaderFallbacks = fallbacks[cheerleaderId] || fallbacks.miki;
   let reply: string;
   
-  if (mood === '🙁') {
+  // 距離と時間に基づいて応答を決定
+  if (distance < 2) {
     reply = cheerleaderFallbacks.bad;
-  } else if (mood === '😐') {
+  } else if (distance < 5) {
     reply = cheerleaderFallbacks.neutral;
   } else {
     reply = cheerleaderFallbacks.good;
@@ -114,7 +107,6 @@ export async function generateSingleCheerleaderResponse(
   runData: {
     distance: number;
     duration: number;
-    mood: '🙂' | '😐' | '🙁';
   },
   recentRunsSummary: string,
   streak: number
@@ -169,7 +161,6 @@ export async function generateCheerleaderResponses(
   runData: {
     distance: number;
     duration: number;
-    mood: '🙂' | '😐' | '🙁';
   },
   recentRuns: Run[],
   streak: number
@@ -206,15 +197,14 @@ export function generateNextSuggestion(
   runData: {
     distance: number;
     duration: number;
-    mood: '🙂' | '😐' | '🙁';
   },
   streak: number
 ): string {
-  const { distance, duration, mood } = runData;
+  const { distance, duration } = runData;
   
-  if (mood === '🙁' || distance < 2) {
+  if (distance < 2) {
     return '明日は20分のゆるジョグはいかがですか？';
-  } else if (mood === '😐' || distance < 5) {
+  } else if (distance < 5) {
     return '明日は30分のランニングを提案します！';
   } else {
     return '明日は少し長めの45分ランニングに挑戦してみませんか？';

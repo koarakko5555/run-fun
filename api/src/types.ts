@@ -16,7 +16,6 @@ export interface Run {
   date: Date;
   distance: number; // km
   duration: number; // minutes
-  mood: '🙂' | '😐' | '🙁';
   paceCalc: number; // min/km
   createdAt: Date;
   updatedAt: Date;
@@ -61,7 +60,6 @@ export interface CheerleaderResponse {
 export interface RunRequest {
   distance: number;
   duration: number;
-  mood: '🙂' | '😐' | '🙁';
 }
 
 export interface RunResponse {

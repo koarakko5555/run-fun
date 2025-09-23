@@ -23,7 +23,7 @@ export const CheerleaderMessage: React.FC<CheerleaderMessageProps> = ({
   };
 
   return (
-    <div className={`flex mb-4 justify-start ${isAnimated ? 'animate-fade-in-up' : ''}`}>
+    <div className={`flex mb-3 justify-start ${isAnimated ? 'animate-fade-in-up' : ''}`}>
       {/* キャラクターアバター */}
       <div className="flex-shrink-0 mr-3">
         {cheerleader.imageUrl ? (
@@ -50,7 +50,7 @@ export const CheerleaderMessage: React.FC<CheerleaderMessageProps> = ({
         
         {/* メッセージ */}
         <div 
-          className="px-4 py-3 rounded-lg shadow-sm bg-white text-gray-800 rounded-bl-sm border-l-4"
+          className="px-4 py-3 rounded-lg shadow-sm bg-white text-gray-800 rounded-bl-sm border-l-4 transition-all duration-200 hover:shadow-md"
           style={{ borderLeftColor: cheerleader.color }}
         >
           <div className="text-sm leading-relaxed">

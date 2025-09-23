@@ -97,7 +97,6 @@ export const runService = {
   async createRun(userId: string, runData: {
     distance: number;
     duration: number;
-    mood: '🙂' | '😐' | '🙁';
   }): Promise<Run> {
     return withFirestoreErrorHandling(async () => {
       const paceCalc = runData.duration / runData.distance; // min/km
@@ -107,7 +106,6 @@ export const runService = {
         date: new Date(),
         distance: runData.distance,
         duration: runData.duration,
-        mood: runData.mood,
         paceCalc,
         createdAt: new Date(),
         updatedAt: new Date(),

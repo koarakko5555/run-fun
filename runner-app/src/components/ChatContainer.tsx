@@ -12,6 +12,7 @@ interface ChatContainerProps {
     timestamp: Date;
   } | null;
   onNewMessageProcessed?: () => void;
+  userDisplayName?: string;
 }
 
 interface ConversationData {
@@ -28,7 +29,8 @@ interface ConversationData {
 
 export const ChatContainer: React.FC<ChatContainerProps> = ({ 
   newMessage, 
-  onNewMessageProcessed 
+  onNewMessageProcessed,
+  userDisplayName = 'ランナー'
 }) => {
   const [conversations, setConversations] = useState<ConversationData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,7 +71,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
   // 新しいメッセージの処理（応援団対応）
   useEffect(() => {
     if (newMessage && newMessage.cheerleaders && Array.isArray(newMessage.cheerleaders)) {
-      // 応援団メッセージを1秒間隔で順次表示
+      // 応援団メッセージを800ms間隔で順次表示（より自然なペース）
       setIsShowingCheerleaders(true);
       setDisplayingCheerleaders([]);
       
@@ -98,9 +100,9 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
               if (onNewMessageProcessed) {
                 onNewMessageProcessed();
               }
-            }, 500); // 最後のメッセージの後、少し待ってから永続化
+            }, 800); // 最後のメッセージの後、少し待ってから永続化
           }
-        }, index * 1000); // 1秒間隔
+        }, index * 800); // 800ms間隔でより自然なペース
       });
     }
   }, [newMessage, onNewMessageProcessed]);
@@ -126,8 +128,9 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     <div className="bg-white rounded-lg shadow-lg">
       {/* ヘッダー */}
       <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 rounded-t-lg">
-        <h2 className="text-xl font-semibold text-gray-800 flex items-center">
-          🎉 応援団との会話
+        <h2 className="text-xl font-semibold text-gray-800 flex items-center gap-2">
+          <img src="/images/chat.png" alt="チャットアイコン" className="w-5 h-5" />
+{userDisplayName}応援団との会話
         </h2>
         <p className="text-sm text-gray-600 mt-1">
           4人の応援団があなたを励ましてくれます
@@ -135,55 +138,81 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
       </div>
 
       {/* チャットエリア */}
-      <div className="h-96 overflow-y-auto p-4 space-y-2 bg-gray-50">
+      <div className="h-96 overflow-y-auto p-4 bg-gray-50">
         {conversations.length === 0 && !isShowingCheerleaders ? (
           <div className="text-center text-gray-500 py-12">
-            <div className="text-6xl mb-6">🎉📣</div>
+            <div className="flex justify-center items-center gap-4 mb-6">
+              <img src="/images/chat.png" alt="チャットアイコン" className="w-16 h-16" />
+            </div>
             <h3 className="text-lg font-medium text-gray-700 mb-2">応援団との会話を始めよう！</h3>
             <p className="text-sm text-gray-600">ランニング記録を送信すると、4人の応援団があなたを励ましてくれます</p>
           </div>
         ) : (
           <>
-            {/* 会話を古い順に表示（最新が下） */}
-            {[...conversations].reverse().map((conversation) => (
-              <React.Fragment key={conversation.id}>
-                {/* ユーザーメッセージ */}
-                {conversation.userMsg && (
-                  <ChatMessage
-                    message={conversation.userMsg}
-                    isUser={true}
-                    timestamp={conversation.createdAt}
-                  />
-                )}
-                
-                {/* 応援団メッセージまたは従来のAIメッセージ */}
-                {conversation.aiReply && (
-                  conversation.cheerleader ? (
+            {/* 会話を時系列順に表示（古い順） */}
+            {conversations
+              .sort((a, b) => {
+                const dateA = new Date(a.createdAt).getTime();
+                const dateB = new Date(b.createdAt).getTime();
+                return dateA - dateB; // 古い順（昇順）
+              })
+              .map((conversation) => (
+                <React.Fragment key={conversation.id}>
+                  {/* ユーザーメッセージを最初に表示 */}
+                  {conversation.userMsg && (
+                    <ChatMessage
+                      message={conversation.userMsg}
+                      isUser={true}
+                      timestamp={conversation.createdAt}
+                    />
+                  )}
+                  
+                  {/* 応援団メッセージを順序付きで表示（ミキ、タケシ、サキ、ユウの順） */}
+                  {conversation.aiReply && conversation.cheerleader && (
                     <CheerleaderMessage
                       cheerleader={conversation.cheerleader}
                       timestamp={conversation.createdAt}
                       isAnimated={false} // 履歴表示時はアニメーションなし
                     />
-                  ) : (
+                  )}
+                  
+                  {/* 従来のAIメッセージ */}
+                  {conversation.aiReply && !conversation.cheerleader && (
                     <ChatMessage
                       message={conversation.aiReply}
                       isUser={false}
                       timestamp={conversation.createdAt}
                     />
-                  )
-                )}
-              </React.Fragment>
-            ))}
+                  )}
+                </React.Fragment>
+              ))}
             
-            {/* 応援団メッセージの順次表示 */}
-            {isShowingCheerleaders && displayingCheerleaders.map((cheerleader, index) => (
-              <CheerleaderMessage
-                key={`${cheerleader.id}-${index}`}
-                cheerleader={cheerleader}
-                timestamp={new Date()}
-                isAnimated={true}
+            {/* 新しいメッセージの表示（ユーザーメッセージを最初に） */}
+            {newMessage && newMessage.userMsg && (
+              <ChatMessage
+                message={newMessage.userMsg}
+                isUser={true}
+                timestamp={newMessage.timestamp}
               />
-            ))}
+            )}
+            
+            {/* 応援団メッセージの順次表示（ミキ、タケシ、サキ、ユウの順） */}
+            {isShowingCheerleaders && displayingCheerleaders
+              .sort((a, b) => {
+                // 応援団の表示順序を定義（ミキ、タケシ、サキ、ユウの順）
+                const order = ['miki', 'takeshi', 'saki', 'yuu'];
+                const aIndex = order.indexOf(a.id);
+                const bIndex = order.indexOf(b.id);
+                return aIndex - bIndex;
+              })
+              .map((cheerleader, index) => (
+                <CheerleaderMessage
+                  key={`${cheerleader.id}-${index}`}
+                  cheerleader={cheerleader}
+                  timestamp={new Date()}
+                  isAnimated={true}
+                />
+              ))}
             
             <div ref={messagesEndRef} />
           </>

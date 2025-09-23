@@ -6,7 +6,6 @@ const API_BASE_URL = "http://localhost:3002";
 export interface RunRequest {
   distance: number;
   duration: number;
-  mood: '🙂' | '😐' | '🙁';
 }
 
 // 応援団キャラクター応答

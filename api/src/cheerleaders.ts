@@ -54,7 +54,7 @@ const BASE_PROMPT = `
 2. [Summary: 継続n日目、前回比、明日の軽い提案]
 
 考慮材料：
-- 今日の記録: {distance}km / {duration}分 / 気分:{mood}
+- 今日の記録: {distance}km / {duration}分
 - 直近7日要約: {recent_runs_summary}
 - 連続日数: {streak}日
 
@@ -109,7 +109,6 @@ export function generateCheerleaderPrompt(
   runData: {
     distance: number;
     duration: number;
-    mood: '🙂' | '😐' | '🙁';
   },
   recentRunsSummary: string,
   streak: number
@@ -131,7 +130,6 @@ export function generateCheerleaderPrompt(
     .replace('{promptStyle}', cheerleader.promptStyle)
     .replace('{distance}', runData.distance.toString())
     .replace('{duration}', runData.duration.toString())
-    .replace('{mood}', runData.mood)
     .replace('{recent_runs_summary}', recentRunsSummary)
     .replace('{streak}', streak.toString());
 }

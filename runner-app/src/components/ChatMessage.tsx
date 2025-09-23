@@ -24,20 +24,20 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   };
 
   return (
-    <div className={`flex mb-4 ${isUser ? 'justify-end' : 'justify-start'}`}>
+    <div className={`flex mb-3 ${isUser ? 'justify-end' : 'justify-start'}`}>
       {/* アバター（AIのみ） */}
       {!isUser && (
         <div className="flex-shrink-0 mr-3">
-          <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center">
+          <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center shadow-sm">
             <span className="text-white text-sm">🤖</span>
           </div>
         </div>
       )}
       
-      <div className={`max-w-xs lg:max-w-md px-4 py-3 rounded-lg shadow-sm ${
+      <div className={`max-w-xs lg:max-w-md px-4 py-3 rounded-lg shadow-sm transition-all duration-200 ${
         isUser 
-          ? 'bg-blue-500 text-white rounded-br-sm' 
-          : 'bg-white text-gray-800 rounded-bl-sm border border-gray-200'
+          ? 'bg-blue-500 text-white rounded-br-sm hover:bg-blue-600' 
+          : 'bg-white text-gray-800 rounded-bl-sm border border-gray-200 hover:shadow-md'
       }`}>
         <div className={`text-sm leading-relaxed ${isUser ? 'text-white' : 'text-gray-800'}`}>
           {message}
@@ -55,7 +55,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       {/* アバター（ユーザーのみ） */}
       {isUser && (
         <div className="flex-shrink-0 ml-3">
-          <div className="w-8 h-8 bg-gradient-to-r from-green-400 to-blue-500 rounded-full flex items-center justify-center">
+          <div className="w-8 h-8 bg-gradient-to-r from-green-400 to-blue-500 rounded-full flex items-center justify-center shadow-sm">
             <span className="text-white text-sm">🏃</span>
           </div>
         </div>

@@ -94,27 +94,8 @@ export default function CheerleadersPage() {
         <div className="max-w-4xl mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <Link
-                href="/"
-                className="text-gray-600 hover:text-gray-800"
-              >
-                ← TOPページ
-              </Link>
-              <h1 className="text-2xl font-bold text-gray-900">応援団設定</h1>
             </div>
-            <button
-              onClick={() => setShowCreateForm(true)}
-              disabled={cheerleaders.length >= 5}
-              className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
-            >
-              + 新しい応援団を追加
-            </button>
           </div>
-          {cheerleaders.length >= 5 && (
-            <p className="text-sm text-gray-500 mt-2">
-              応援団は最大5人までです
-            </p>
-          )}
         </div>
       </div>
 
@@ -130,7 +111,7 @@ export default function CheerleadersPage() {
         <div className="bg-white rounded-lg shadow-sm border">
           <div className="p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">
-              現在の応援団 ({cheerleaders.filter(c => c.isActive).length}/{cheerleaders.length}人表示中)
+              現在の応援団
             </h2>
             
             {cheerleaders.length === 0 ? (
@@ -158,6 +139,27 @@ export default function CheerleadersPage() {
               </div>
             )}
           </div>
+        </div>
+
+        {/* 応援団員追加ボタン */}
+        <div className="mt-8 text-center">
+          <div className="flex items-center justify-center gap-3">
+            <button
+              onClick={() => setShowCreateForm(true)}
+              disabled={cheerleaders.length >= 6}
+              className="bg-blue-500 text-white px-6 py-3 rounded-lg hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed font-medium text-lg"
+            >
+              応援団員追加
+            </button>
+            <span className="text-sm text-gray-400">
+              最大6人まで
+            </span>
+          </div>
+          {cheerleaders.length >= 6 && (
+            <p className="text-sm text-gray-500 mt-2">
+              応援団は最大6人までです
+            </p>
+          )}
         </div>
 
         {/* 応援団作成・編集フォーム */}
@@ -212,43 +214,27 @@ function CheerleaderCard({ cheerleader, cheerleaders, onEdit, onDelete, onToggle
         </div>
         <div>
           <h3 className="font-semibold text-gray-900">{cheerleader.name}</h3>
-          <p className="text-sm text-gray-500">{cheerleader.personality}</p>
+          <p className="text-sm text-gray-600 font-medium">
+            {cheerleader.personality === 'cheerleader' ? '応援団' :
+             cheerleader.personality === 'analyst' ? 'アナリスト' :
+             cheerleader.personality === 'coach' ? 'コーチ' :
+             cheerleader.personality === 'healer' ? 'ヒーラー' :
+             cheerleader.personality === 'custom' ? 'カスタム' :
+             cheerleader.personality}
+          </p>
         </div>
       </div>
 
-      {/* 特性 */}
-      <div className="mb-3">
-        <div className="flex flex-wrap gap-1">
-          {cheerleader.traits.map((trait, index) => (
-            <span
-              key={index}
-              className="px-2 py-1 bg-gray-100 text-gray-700 text-xs rounded-full"
-            >
-              {trait}
-            </span>
-          ))}
+      {/* 人柄 */}
+      {cheerleader.promptStyle && (
+        <div className="mb-3">
+          <p className="text-sm text-gray-700 leading-relaxed">
+            {cheerleader.promptStyle}
+          </p>
         </div>
-      </div>
+      )}
 
-      {/* ステータス */}
-      <div className="mb-3">
-        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-          cheerleader.isActive 
-            ? 'bg-green-100 text-green-800' 
-            : 'bg-gray-100 text-gray-800'
-        }`}>
-          {cheerleader.isActive ? '表示中' : '非表示'}
-        </span>
-        {cheerleader.isCustom ? (
-          <span className="ml-2 inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-            カスタム
-          </span>
-        ) : (
-          <span className="ml-2 inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
-            デフォルト
-          </span>
-        )}
-      </div>
+
 
       {/* アクションボタン */}
       <div className="flex space-x-2">
@@ -257,16 +243,6 @@ function CheerleaderCard({ cheerleader, cheerleaders, onEdit, onDelete, onToggle
           className="flex-1 bg-gray-100 text-gray-700 px-3 py-2 rounded text-sm hover:bg-gray-200"
         >
           編集
-        </button>
-        <button
-          onClick={onToggleActive}
-          className={`flex-1 px-3 py-2 rounded text-sm ${
-            cheerleader.isActive
-              ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200'
-              : 'bg-green-100 text-green-700 hover:bg-green-200'
-          }`}
-        >
-          {cheerleader.isActive ? '非表示' : '表示'}
         </button>
         <button
           onClick={onDelete}
@@ -417,7 +393,7 @@ function CheerleaderForm({ cheerleader, onClose, onSuccess }: CheerleaderFormPro
                 value={formData.name}
                 onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
                 maxLength={20}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900"
                 placeholder="応援団の名前"
                 required
               />
@@ -431,7 +407,7 @@ function CheerleaderForm({ cheerleader, onClose, onSuccess }: CheerleaderFormPro
               <select
                 value={formData.personality}
                 onChange={(e) => setFormData(prev => ({ ...prev, personality: e.target.value }))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900"
               >
                 {personalityOptions.map(option => (
                   <option key={option.value} value={option.value}>
@@ -441,21 +417,6 @@ function CheerleaderForm({ cheerleader, onClose, onSuccess }: CheerleaderFormPro
               </select>
             </div>
 
-            {/* アバター */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                アバター
-              </label>
-              <input
-                type="text"
-                value={formData.avatar}
-                onChange={(e) => setFormData(prev => ({ ...prev, avatar: e.target.value }))}
-                maxLength={2}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="絵文字を入力"
-                required
-              />
-            </div>
 
             {/* アイコン画像 */}
             <div>
@@ -508,82 +469,20 @@ function CheerleaderForm({ cheerleader, onClose, onSuccess }: CheerleaderFormPro
               </p>
             </div>
 
-            {/* 色 */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                色
-              </label>
-              <div className="flex items-center space-x-2">
-                <input
-                  type="color"
-                  value={formData.color}
-                  onChange={(e) => setFormData(prev => ({ ...prev, color: e.target.value }))}
-                  className="w-12 h-10 border border-gray-300 rounded cursor-pointer"
-                />
-                <input
-                  type="text"
-                  value={formData.color}
-                  onChange={(e) => setFormData(prev => ({ ...prev, color: e.target.value }))}
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="#FF6B9D"
-                />
-              </div>
-            </div>
 
-            {/* 特性 */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                特性 ({formData.traits.length}/5)
-              </label>
-              <div className="flex space-x-2 mb-2">
-                <input
-                  type="text"
-                  value={newTrait}
-                  onChange={(e) => setNewTrait(e.target.value)}
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="新しい特性を追加"
-                  maxLength={10}
-                />
-                <button
-                  type="button"
-                  onClick={addTrait}
-                  disabled={!newTrait.trim() || formData.traits.length >= 5}
-                  className="px-3 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
-                >
-                  追加
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {formData.traits.map((trait, index) => (
-                  <span
-                    key={index}
-                    className="inline-flex items-center px-2 py-1 bg-blue-100 text-blue-800 text-sm rounded-full"
-                  >
-                    {trait}
-                    <button
-                      type="button"
-                      onClick={() => removeTrait(index)}
-                      className="ml-1 text-blue-600 hover:text-blue-800"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </div>
 
-            {/* 応援スタイル */}
+            {/* 人柄 */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                応援スタイル ({formData.promptStyle.length}/200)
+                人柄 ({formData.promptStyle.length}/200)
               </label>
               <textarea
                 value={formData.promptStyle}
                 onChange={(e) => setFormData(prev => ({ ...prev, promptStyle: e.target.value }))}
                 maxLength={200}
                 rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="応援のスタイルを説明してください"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900"
+                placeholder="応援団の人柄を説明してください"
                 required
               />
             </div>

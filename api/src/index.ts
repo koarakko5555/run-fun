@@ -243,13 +243,13 @@ app.get('/api/test-firestore', async (req, res) => {
 // POST /api/run - ランニング記録とAI応答
 app.post('/api/run', async (req, res) => {
   try {
-    const { distance, duration, mood }: RunRequest = req.body;
+    const { distance, duration }: RunRequest = req.body;
     
     // バリデーション
-    if (!distance || !duration || !mood) {
+    if (!distance || !duration) {
       return res.status(400).json({
         error: 'Missing required fields',
-        message: 'distance, duration, and mood are required'
+        message: 'distance and duration are required'
       });
     }
     
@@ -257,14 +257,6 @@ app.post('/api/run', async (req, res) => {
       return res.status(400).json({
         error: 'Invalid values',
         message: 'distance and duration must be positive numbers'
-      });
-    }
-    
-    const validMoods = ['🙂', '😐', '🙁', '😊', '😔'];
-    if (!validMoods.includes(mood)) {
-      return res.status(400).json({
-        error: 'Invalid mood',
-        message: 'mood must be one of: 🙂, 😐, 🙁'
       });
     }
     
@@ -278,7 +270,7 @@ app.post('/api/run', async (req, res) => {
     const user = await userService.createOrGetUser(userId, displayName);
     
     // ランニング記録保存
-    const run = await runService.createRun(userId, { distance, duration, mood });
+    const run = await runService.createRun(userId, { distance, duration });
     
     // 最近のランニング記録取得
     const recentRuns = await runService.getRecentRuns(userId, 7);
@@ -313,7 +305,7 @@ app.post('/api/run', async (req, res) => {
         try {
           const { reply, summary1line } = await generateSingleCheerleaderResponse(
             userCheerleader.cheerleaderId,
-            { distance, duration, mood },
+            { distance, duration },
             createRecentRunsSummary(recentRuns),
             streak
           );
@@ -364,10 +356,19 @@ app.post('/api/run', async (req, res) => {
       console.log('⚠️ Using fallback cheerleader response');
     }
     
-    // 会話保存（応援団の4人分の応答を全て保存）
-    const userMessage = `${distance}km走りました！${duration}分で、気分は${mood}です`;
+    // 会話保存（ユーザーメッセージを最初に保存して表示順序を正しくする）
+    const userMessage = `${distance}km走りました！${duration}分です`;
     
-    // 応援団の4人分のメッセージを先に保存（表示順序のため）
+    // ユーザーメッセージを最初に保存（表示順序で先頭に来るように）
+    await conversationService.createConversation(
+      userId,
+      run.id,
+      userMessage,
+      '', // ユーザーメッセージなのでAI応答は空
+      ''
+    );
+    
+    // 応援団の4人分のメッセージを後に保存（表示順序のため）
     for (const cheerleader of cheerleaders) {
       await conversationService.createConversation(
         userId,
@@ -379,17 +380,8 @@ app.post('/api/run', async (req, res) => {
       );
     }
     
-    // ユーザーメッセージを最後に保存（表示順序で先頭に来るように）
-    await conversationService.createConversation(
-      userId,
-      run.id,
-      userMessage,
-      '', // ユーザーメッセージなのでAI応答は空
-      ''
-    );
-    
     // 次の提案生成（目標を考慮）
-    const nextSuggestion = generateNextSuggestion({ distance, duration, mood }, streak, userGoal);
+    const nextSuggestion = generateNextSuggestion({ distance, duration }, streak, userGoal);
     
     // ユーザーの連続日数更新
     await userService.updateUser(userId, {
