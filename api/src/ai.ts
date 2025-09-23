@@ -31,7 +31,7 @@ const PROMPT_TEMPLATE = `
 `;
 
 // 最近のランニング記録の要約を作成
-function createRecentRunsSummary(runs: Run[]): string {
+export function createRecentRunsSummary(runs: Run[]): string {
   if (runs.length === 0) return '初回のランニングです！';
   
   const totalDistance = runs.reduce((sum, run) => sum + run.distance, 0);
@@ -109,7 +109,7 @@ function generateCheerleaderFallbackResponse(
 }
 
 // 単一キャラクターのAI応答を生成
-async function generateSingleCheerleaderResponse(
+export async function generateSingleCheerleaderResponse(
   cheerleaderId: string,
   runData: {
     distance: number;

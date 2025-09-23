@@ -98,3 +98,42 @@ export interface GoalResponse {
   goal: Goal | null;
   feedback?: string; // AIからの励ましメッセージ
 }
+
+// 応援団管理用の型定義
+export interface UserCheerleader {
+  id: string;
+  userId: string;
+  cheerleaderId: string; // デフォルト応援団のID or 'custom'
+  name: string;
+  personality: string;
+  color: string;
+  avatar: string;
+  traits: string[];
+  promptStyle: string;
+  isActive: boolean; // 表示/非表示の切り替え
+  isCustom: boolean; // カスタム応援団かどうか
+  order: number; // 表示順序
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// 応援団管理用のAPI型
+export interface CheerleaderRequest {
+  name: string;
+  personality: string;
+  color: string;
+  avatar: string;
+  traits: string[];
+  promptStyle: string;
+}
+
+export interface CheerleaderManagementResponse {
+  cheerleader: UserCheerleader;
+  message?: string;
+}
+
+export interface CheerleadersListResponse {
+  cheerleaders: UserCheerleader[];
+  totalCount: number;
+  activeCount: number;
+}

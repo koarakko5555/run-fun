@@ -1,4 +1,4 @@
-import { User, Run, Conversation, Goal } from './types';
+import { User, Run, Conversation, Goal, UserCheerleader, CheerleaderRequest } from './types';
 
 // ローカル用メモリストレージ
 const localDB = {
@@ -6,6 +6,7 @@ const localDB = {
   runs: new Map<string, Run>(),
   conversations: new Map<string, Conversation>(),
   goals: new Map<string, Goal>(),
+  userCheerleaders: new Map<string, UserCheerleader>(),
 };
 
 // ユニークIDの生成
@@ -232,12 +233,227 @@ export const goalService = {
   },
 };
 
+// 応援団管理関連の操作
+export const cheerleaderService = {
+  // ユーザーの応援団一覧取得
+  async getUserCheerleaders(userId: string): Promise<UserCheerleader[]> {
+    const userCheerleaders = Array.from(localDB.userCheerleaders.values())
+      .filter(cheerleader => cheerleader.userId === userId)
+      .sort((a, b) => a.order - b.order);
+    
+    return userCheerleaders;
+  },
+
+  // ユーザーのアクティブな応援団取得
+  async getUserActiveCheerleaders(userId: string): Promise<UserCheerleader[]> {
+    const activeCheerleaders = Array.from(localDB.userCheerleaders.values())
+      .filter(cheerleader => cheerleader.userId === userId && cheerleader.isActive)
+      .sort((a, b) => a.order - b.order);
+    
+    return activeCheerleaders;
+  },
+
+  // 応援団作成
+  async createCheerleader(userId: string, cheerleaderData: CheerleaderRequest): Promise<UserCheerleader> {
+    // 最大5人までチェック
+    const existingCheerleaders = await this.getUserCheerleaders(userId);
+    if (existingCheerleaders.length >= 5) {
+      throw new Error('応援団は最大5人までです');
+    }
+
+    // 名前の重複チェック
+    const nameExists = existingCheerleaders.some(c => c.name === cheerleaderData.name);
+    if (nameExists) {
+      throw new Error('同じ名前の応援団が既に存在します');
+    }
+
+    const id = generateId('cheerleader');
+    const order = existingCheerleaders.length;
+    
+    const newCheerleader: UserCheerleader = {
+      id,
+      userId,
+      cheerleaderId: 'custom',
+      name: cheerleaderData.name,
+      personality: cheerleaderData.personality,
+      color: cheerleaderData.color,
+      avatar: cheerleaderData.avatar,
+      traits: cheerleaderData.traits,
+      promptStyle: cheerleaderData.promptStyle,
+      isActive: true,
+      isCustom: true,
+      order,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    
+    localDB.userCheerleaders.set(id, newCheerleader);
+    return newCheerleader;
+  },
+
+  // 応援団更新
+  async updateCheerleader(cheerleaderId: string, updates: Partial<CheerleaderRequest>): Promise<UserCheerleader | null> {
+    const cheerleader = localDB.userCheerleaders.get(cheerleaderId);
+    if (!cheerleader) {
+      return null;
+    }
+
+    // 名前の重複チェック（自分以外）
+    if (updates.name) {
+      const existingCheerleaders = await this.getUserCheerleaders(cheerleader.userId);
+      const nameExists = existingCheerleaders.some(c => c.id !== cheerleaderId && c.name === updates.name);
+      if (nameExists) {
+        throw new Error('同じ名前の応援団が既に存在します');
+      }
+    }
+
+    const updatedCheerleader = {
+      ...cheerleader,
+      ...updates,
+      updatedAt: new Date(),
+    };
+    
+    localDB.userCheerleaders.set(cheerleaderId, updatedCheerleader);
+    return updatedCheerleader;
+  },
+
+  // 応援団削除
+  async deleteCheerleader(cheerleaderId: string): Promise<boolean> {
+    const cheerleader = localDB.userCheerleaders.get(cheerleaderId);
+    if (!cheerleader) {
+      return false;
+    }
+
+    // 最低1人は残すチェック
+    const activeCheerleaders = await this.getUserActiveCheerleaders(cheerleader.userId);
+    if (activeCheerleaders.length <= 1) {
+      throw new Error('応援団は最低1人は必要です');
+    }
+
+    localDB.userCheerleaders.delete(cheerleaderId);
+    return true;
+  },
+
+  // 応援団の表示/非表示切り替え
+  async toggleCheerleaderActive(cheerleaderId: string): Promise<UserCheerleader | null> {
+    const cheerleader = localDB.userCheerleaders.get(cheerleaderId);
+    if (!cheerleader) {
+      return null;
+    }
+
+    // 表示中の応援団が0人になる場合は切り替え不可
+    if (cheerleader.isActive) {
+      const activeCheerleaders = await this.getUserActiveCheerleaders(cheerleader.userId);
+      if (activeCheerleaders.length <= 1) {
+        throw new Error('表示中の応援団は最低1人は必要です');
+      }
+    }
+
+    const updatedCheerleader = {
+      ...cheerleader,
+      isActive: !cheerleader.isActive,
+      updatedAt: new Date(),
+    };
+    
+    localDB.userCheerleaders.set(cheerleaderId, updatedCheerleader);
+    return updatedCheerleader;
+  },
+
+  // 応援団の順序変更
+  async updateCheerleaderOrder(userId: string, cheerleaderIds: string[]): Promise<void> {
+    const userCheerleaders = await this.getUserCheerleaders(userId);
+    
+    // 順序を更新
+    cheerleaderIds.forEach((id, index) => {
+      const cheerleader = localDB.userCheerleaders.get(id);
+      if (cheerleader && cheerleader.userId === userId) {
+        const updatedCheerleader = {
+          ...cheerleader,
+          order: index,
+          updatedAt: new Date(),
+        };
+        localDB.userCheerleaders.set(id, updatedCheerleader);
+      }
+    });
+  },
+
+  // デフォルト応援団の初期化
+  async initializeDefaultCheerleaders(userId: string): Promise<void> {
+    const existingCheerleaders = await this.getUserCheerleaders(userId);
+    if (existingCheerleaders.length > 0) {
+      return; // 既に初期化済み
+    }
+
+    const defaultCheerleaders = [
+      {
+        cheerleaderId: 'miki',
+        name: 'ミキ',
+        personality: 'cheerleader',
+        color: '#FF6B9D',
+        avatar: '📣',
+        traits: ['明るい', '元気', '褒め上手', '前向き'],
+        promptStyle: '明るく元気に、とにかく褒めて応援する。絵文字は✨🎉💪などを使用'
+      },
+      {
+        cheerleaderId: 'takeshi',
+        name: 'タケシ',
+        personality: 'analyst',
+        color: '#4A90E2',
+        avatar: '🧠',
+        traits: ['論理的', '分析好き', '冷静', 'データ重視'],
+        promptStyle: 'データや数値を交えて冷静に分析。成長や改善点を具体的に指摘'
+      },
+      {
+        cheerleaderId: 'saki',
+        name: 'サキ',
+        personality: 'coach',
+        color: '#F5A623',
+        avatar: '💪',
+        traits: ['実践的', '経験豊富', '的確', '厳しく優しい'],
+        promptStyle: '実践的なアドバイスと次回への提案。厳しくも愛のあるコーチング'
+      },
+      {
+        cheerleaderId: 'yuu',
+        name: 'ユウ',
+        personality: 'healer',
+        color: '#7ED321',
+        avatar: '😌',
+        traits: ['優しい', '共感的', '癒し', 'メンタルケア'],
+        promptStyle: '優しく寄り添い、メンタル面をケア。頑張りを認めて安心感を与える'
+      }
+    ];
+
+    defaultCheerleaders.forEach((defaultCheerleader, index) => {
+      const id = generateId('cheerleader');
+      const newCheerleader: UserCheerleader = {
+        id,
+        userId,
+        cheerleaderId: defaultCheerleader.cheerleaderId,
+        name: defaultCheerleader.name,
+        personality: defaultCheerleader.personality,
+        color: defaultCheerleader.color,
+        avatar: defaultCheerleader.avatar,
+        traits: defaultCheerleader.traits,
+        promptStyle: defaultCheerleader.promptStyle,
+        isActive: true,
+        isCustom: false,
+        order: index,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      
+      localDB.userCheerleaders.set(id, newCheerleader);
+    });
+  }
+};
+
 // デバッグ用: ローカルDBの状態確認
 export const debugLocalDB = () => {
   console.log('Local DB Status:', {
     users: localDB.users.size,
     runs: localDB.runs.size,
     conversations: localDB.conversations.size,
-    goals: localDB.goals.size
+    goals: localDB.goals.size,
+    userCheerleaders: localDB.userCheerleaders.size
   });
 };

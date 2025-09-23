@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { submitRun, RunRequest, CheerleaderResponse } from '../src/lib/api';
+import Link from 'next/link';
+import { submitRun, RunRequest, CheerleaderResponse, getCheerleaders, UserCheerleader } from '../src/lib/api';
 import { useAuth } from '../src/contexts/AuthContext';
 import { ChatContainer } from '../src/components/ChatContainer';
 
@@ -22,6 +23,8 @@ export default function Home() {
     cheerleaders: CheerleaderResponse[];
     timestamp: Date;
   } | null>(null);
+  const [userCheerleaders, setUserCheerleaders] = useState<UserCheerleader[]>([]);
+  const [cheerleadersLoading, setCheerleadersLoading] = useState(false);
 
   // 未認証の場合はログインページにリダイレクト（Hooksは条件分岐の前に配置）
   React.useEffect(() => {
@@ -29,6 +32,25 @@ export default function Home() {
       router.push('/login');
     }
   }, [loading, user, router]);
+
+  // 応援団情報を取得
+  useEffect(() => {
+    const fetchCheerleaders = async () => {
+      if (!user) return;
+      
+      try {
+        setCheerleadersLoading(true);
+        const response = await getCheerleaders();
+        setUserCheerleaders(response.cheerleaders);
+      } catch (error) {
+        console.error('応援団情報の取得に失敗:', error);
+      } finally {
+        setCheerleadersLoading(false);
+      }
+    };
+
+    fetchCheerleaders();
+  }, [user]);
 
   // ローディング中
   if (loading) {
@@ -75,14 +97,38 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 pt-4 px-4">
       <div className="max-w-4xl mx-auto">
-        {/* ウェルカムメッセージ */}
-        <div className="text-center mb-8">
-          <h1 className="text-5xl font-bold text-gray-800 mb-2">
-            Hello {user.displayName || 'Friend'}! 👋
-          </h1>
-          <p className="text-xl text-gray-600">
-            イマジナリーフレンズと一緒に走ろう
-          </p>
+        {/* ヘッダーナビゲーション */}
+        <div className="flex justify-between items-center mb-8">
+          <div className="text-center flex-1">
+            <h1 className="text-5xl font-bold text-gray-800 mb-2">
+              Hello {user.displayName || 'Friend'}! 👋
+            </h1>
+            <p className="text-xl text-gray-600">
+              イマジナリーフレンズと一緒に走ろう
+            </p>
+          </div>
+          
+          {/* ナビゲーションメニュー */}
+          <div className="flex space-x-4">
+            <Link
+              href="/cheerleaders"
+              className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm hover:shadow-md transition-shadow border border-gray-200 hover:border-gray-300"
+            >
+              🎭 応援団設定
+            </Link>
+            <Link
+              href="/settings"
+              className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm hover:shadow-md transition-shadow border border-gray-200 hover:border-gray-300"
+            >
+              ⚙️ 設定
+            </Link>
+            <button
+              onClick={() => signOut()}
+              className="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition-colors"
+            >
+              ログアウト
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -181,6 +227,74 @@ export default function Home() {
                 <p className="text-red-800">エラー: {error}</p>
               </div>
             )}
+
+            {/* 応援団情報 */}
+            <div className="bg-white rounded-lg shadow-lg p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-700">🎭 応援団</h3>
+                <Link
+                  href="/cheerleaders"
+                  className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                >
+                  管理 →
+                </Link>
+              </div>
+              
+              {cheerleadersLoading ? (
+                <div className="text-center py-4">
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500 mx-auto mb-2"></div>
+                  <p className="text-gray-500 text-sm">読み込み中...</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="text-sm text-gray-600 mb-3">
+                    表示中: {userCheerleaders.filter(c => c.isActive).length}人 / 合計: {userCheerleaders.length}人
+                  </div>
+                  
+                  <div className="flex flex-wrap gap-2">
+                    {userCheerleaders.slice(0, 4).map((cheerleader) => (
+                      <div
+                        key={cheerleader.id}
+                        className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-sm ${
+                          cheerleader.isActive 
+                            ? 'bg-blue-50 border border-blue-200' 
+                            : 'bg-gray-50 border border-gray-200'
+                        }`}
+                      >
+                        <div 
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-xs"
+                          style={{ backgroundColor: cheerleader.color }}
+                        >
+                          <span>{cheerleader.avatar}</span>
+                        </div>
+                        <span className={`font-medium ${
+                          cheerleader.isActive ? 'text-blue-800' : 'text-gray-600'
+                        }`}>
+                          {cheerleader.name}
+                        </span>
+                      </div>
+                    ))}
+                    {userCheerleaders.length > 4 && (
+                      <div className="flex items-center px-3 py-2 rounded-lg bg-gray-100 text-gray-600 text-sm">
+                        +{userCheerleaders.length - 4}人
+                      </div>
+                    )}
+                  </div>
+                  
+                  {userCheerleaders.length === 0 && (
+                    <div className="text-center py-4">
+                      <p className="text-gray-500 text-sm mb-2">応援団が登録されていません</p>
+                      <Link
+                        href="/cheerleaders"
+                        className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                      >
+                        最初の応援団を作成 →
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
           </div>
 

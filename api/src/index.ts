@@ -1,7 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { RunRequest, RunResponse, FeedResponse, GoalRequest, GoalResponse } from './types';
+import { RunRequest, RunResponse, FeedResponse, GoalRequest, GoalResponse, CheerleaderManagementResponse } from './types';
+import { generateSingleCheerleaderResponse, createRecentRunsSummary } from './ai';
 
 // 環境変数の読み込み
 dotenv.config();
@@ -11,7 +12,7 @@ const isProduction = process.env.NODE_ENV === 'production' && process.env.GCP_PR
 console.log(`🌍 Environment: ${isProduction ? 'Production' : 'Development (Local DB)'}`);
 
 // 条件分岐でデータベースサービスをインポート
-let userService: any, runService: any, conversationService: any, goalService: any;
+let userService: any, runService: any, conversationService: any, goalService: any, cheerleaderService: any;
 let generateCheerleaderResponses: any, generateNextSuggestion: any;
 
 if (isProduction) {
@@ -36,6 +37,7 @@ if (isProduction) {
     runService = localDbModule.runService;
     conversationService = localDbModule.conversationService;
     goalService = localDbModule.goalService;
+    cheerleaderService = localDbModule.cheerleaderService;
     console.log('✅ Local database modules loaded');
     
     // ローカル開発用のモック応援団機能
@@ -259,11 +261,51 @@ app.post('/api/run', async (req, res) => {
     let cheerleaders;
     console.log('🎭 Generating cheerleader responses...');
     try {
-      cheerleaders = await generateCheerleaderResponses(
-        { distance, duration, mood },
-        recentRuns,
-        streak
-      );
+      // デフォルト応援団の初期化
+      await cheerleaderService.initializeDefaultCheerleaders(userId);
+      
+      // ユーザーのアクティブな応援団を取得
+      const userCheerleaders = await cheerleaderService.getUserActiveCheerleaders(userId);
+      
+      if (userCheerleaders.length === 0) {
+        throw new Error('No active cheerleaders found');
+      }
+      
+      // ユーザーの応援団から応答を生成
+      const responsePromises = userCheerleaders.map(async (userCheerleader: any) => {
+        try {
+          const { reply, summary1line } = await generateSingleCheerleaderResponse(
+            userCheerleader.cheerleaderId,
+            { distance, duration, mood },
+            createRecentRunsSummary(recentRuns),
+            streak
+          );
+          
+          return {
+            id: userCheerleader.id,
+            name: userCheerleader.name,
+            personality: userCheerleader.personality,
+            avatar: userCheerleader.avatar,
+            color: userCheerleader.color,
+            reply,
+            summary1line
+          };
+        } catch (error) {
+          console.warn(`応援団 ${userCheerleader.name} の応答生成でエラー:`, error);
+          // フォールバック応答
+          return {
+            id: userCheerleader.id,
+            name: userCheerleader.name,
+            personality: userCheerleader.personality,
+            avatar: userCheerleader.avatar,
+            color: userCheerleader.color,
+            reply: `素晴らしい！${distance}kmを${duration}分で走ったね！今日も一緒に走れて楽しかった${userCheerleader.avatar}`,
+            summary1line: `継続${streak + 1}日目、前回比+${(distance - 5).toFixed(1)}km、明日は${Math.round(duration * 0.8)}分ゆるジョグがおすすめ`
+          };
+        }
+      });
+      
+      cheerleaders = await Promise.all(responsePromises);
       console.log('✅ Cheerleader responses generated:', cheerleaders.length, 'members');
     } catch (aiError) {
       console.warn('❌ 応援団応答生成でエラーが発生しました、フォールバックを使用:', aiError);
@@ -569,6 +611,220 @@ app.use((err: Error, req: express.Request, res: express.Response, next: express.
     error: 'Something went wrong!',
     message: err.message
   });
+});
+
+// ===== 応援団管理API =====
+
+// GET /api/cheerleaders - ユーザーの応援団一覧取得
+app.get('/api/cheerleaders', async (req, res) => {
+  try {
+    const userId = req.headers['x-user-id'] as string || 'demo-user';
+    
+    // デフォルト応援団の初期化
+    await cheerleaderService.initializeDefaultCheerleaders(userId);
+    
+    const cheerleaders = await cheerleaderService.getUserCheerleaders(userId);
+    const activeCount = cheerleaders.filter((c: any) => c.isActive).length;
+    
+    res.json({
+      cheerleaders,
+      totalCount: cheerleaders.length,
+      activeCount
+    });
+  } catch (error) {
+    console.error('応援団一覧取得エラー:', error);
+    res.status(500).json({
+      error: 'Failed to fetch cheerleaders',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// POST /api/cheerleaders - 新しい応援団追加
+app.post('/api/cheerleaders', async (req, res) => {
+  try {
+    const userId = req.headers['x-user-id'] as string || 'demo-user';
+    const { name, personality, color, avatar, traits, promptStyle } = req.body;
+    
+    // バリデーション
+    if (!name || !personality || !color || !avatar || !traits || !promptStyle) {
+      return res.status(400).json({
+        error: 'Missing required fields',
+        message: 'name, personality, color, avatar, traits, and promptStyle are required'
+      });
+    }
+    
+    if (name.length > 20) {
+      return res.status(400).json({
+        error: 'Invalid name',
+        message: 'Name must be 20 characters or less'
+      });
+    }
+    
+    if (traits.length > 5) {
+      return res.status(400).json({
+        error: 'Invalid traits',
+        message: 'Maximum 5 traits allowed'
+      });
+    }
+    
+    if (promptStyle.length > 200) {
+      return res.status(400).json({
+        error: 'Invalid prompt style',
+        message: 'Prompt style must be 200 characters or less'
+      });
+    }
+    
+    const newCheerleader = await cheerleaderService.createCheerleader(userId, {
+      name,
+      personality,
+      color,
+      avatar,
+      traits,
+      promptStyle
+    });
+    
+    res.status(201).json({
+      cheerleader: newCheerleader,
+      message: '応援団が追加されました'
+    });
+  } catch (error) {
+    console.error('応援団追加エラー:', error);
+    res.status(400).json({
+      error: 'Failed to create cheerleader',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// PUT /api/cheerleaders/:id - 応援団編集
+app.put('/api/cheerleaders/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body;
+    
+    // バリデーション
+    if (updates.name && updates.name.length > 20) {
+      return res.status(400).json({
+        error: 'Invalid name',
+        message: 'Name must be 20 characters or less'
+      });
+    }
+    
+    if (updates.traits && updates.traits.length > 5) {
+      return res.status(400).json({
+        error: 'Invalid traits',
+        message: 'Maximum 5 traits allowed'
+      });
+    }
+    
+    if (updates.promptStyle && updates.promptStyle.length > 200) {
+      return res.status(400).json({
+        error: 'Invalid prompt style',
+        message: 'Prompt style must be 200 characters or less'
+      });
+    }
+    
+    const updatedCheerleader = await cheerleaderService.updateCheerleader(id, updates);
+    
+    if (!updatedCheerleader) {
+      return res.status(404).json({
+        error: 'Cheerleader not found',
+        message: '指定された応援団が見つかりません'
+      });
+    }
+    
+    res.json({
+      cheerleader: updatedCheerleader,
+      message: '応援団が更新されました'
+    });
+  } catch (error) {
+    console.error('応援団更新エラー:', error);
+    res.status(400).json({
+      error: 'Failed to update cheerleader',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// DELETE /api/cheerleaders/:id - 応援団削除
+app.delete('/api/cheerleaders/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const success = await cheerleaderService.deleteCheerleader(id);
+    
+    if (!success) {
+      return res.status(404).json({
+        error: 'Cheerleader not found',
+        message: '指定された応援団が見つかりません'
+      });
+    }
+    
+    res.json({
+      message: '応援団が削除されました'
+    });
+  } catch (error) {
+    console.error('応援団削除エラー:', error);
+    res.status(400).json({
+      error: 'Failed to delete cheerleader',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// PUT /api/cheerleaders/:id/toggle - 表示/非表示切り替え
+app.put('/api/cheerleaders/:id/toggle', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const updatedCheerleader = await cheerleaderService.toggleCheerleaderActive(id);
+    
+    if (!updatedCheerleader) {
+      return res.status(404).json({
+        error: 'Cheerleader not found',
+        message: '指定された応援団が見つかりません'
+      });
+    }
+    
+    res.json({
+      cheerleader: updatedCheerleader,
+      message: updatedCheerleader.isActive ? '応援団を表示しました' : '応援団を非表示にしました'
+    });
+  } catch (error) {
+    console.error('応援団切り替えエラー:', error);
+    res.status(400).json({
+      error: 'Failed to toggle cheerleader',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// PUT /api/cheerleaders/order - 応援団の順序変更
+app.put('/api/cheerleaders/order', async (req, res) => {
+  try {
+    const userId = req.headers['x-user-id'] as string || 'demo-user';
+    const { cheerleaderIds } = req.body;
+    
+    if (!Array.isArray(cheerleaderIds)) {
+      return res.status(400).json({
+        error: 'Invalid request',
+        message: 'cheerleaderIds must be an array'
+      });
+    }
+    
+    await cheerleaderService.updateCheerleaderOrder(userId, cheerleaderIds);
+    
+    res.json({
+      message: '応援団の順序が更新されました'
+    });
+  } catch (error) {
+    console.error('応援団順序更新エラー:', error);
+    res.status(500).json({
+      error: 'Failed to update cheerleader order',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
 });
 
 // 404ハンドリング

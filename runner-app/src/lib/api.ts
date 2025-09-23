@@ -76,6 +76,44 @@ export interface GoalResponse {
   feedback?: string;
 }
 
+// 応援団管理用の型
+export interface UserCheerleader {
+  id: string;
+  userId: string;
+  cheerleaderId: string;
+  name: string;
+  personality: string;
+  color: string;
+  avatar: string;
+  traits: string[];
+  promptStyle: string;
+  isActive: boolean;
+  isCustom: boolean;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CheerleaderRequest {
+  name: string;
+  personality: string;
+  color: string;
+  avatar: string;
+  traits: string[];
+  promptStyle: string;
+}
+
+export interface CheerleaderManagementResponse {
+  cheerleader: UserCheerleader;
+  message?: string;
+}
+
+export interface CheerleadersListResponse {
+  cheerleaders: UserCheerleader[];
+  totalCount: number;
+  activeCount: number;
+}
+
 // ランニング記録を送信してAI応答を取得
 export async function submitRun(data: RunRequest): Promise<RunResponse> {
   const idToken = await getIdToken();
@@ -205,6 +243,163 @@ export async function completeGoal(): Promise<GoalResponse> {
   if (!response.ok) {
     const error = await response.json();
     throw new Error(error.message || 'Failed to complete goal');
+  }
+
+  return response.json();
+}
+
+// ===== 応援団管理API =====
+
+// 応援団一覧取得
+export async function getCheerleaders(): Promise<CheerleadersListResponse> {
+  const idToken = await getIdToken();
+  const currentUser = getCurrentUser();
+  
+  if (!currentUser) {
+    throw new Error('ログインが必要です');
+  }
+  
+  const response = await fetch(`${API_BASE_URL}/api/cheerleaders`, {
+    headers: {
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': currentUser.id,
+    },
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Failed to fetch cheerleaders');
+  }
+
+  return response.json();
+}
+
+// 応援団作成
+export async function createCheerleader(data: CheerleaderRequest): Promise<CheerleaderManagementResponse> {
+  const idToken = await getIdToken();
+  const currentUser = getCurrentUser();
+  
+  if (!currentUser) {
+    throw new Error('ログインが必要です');
+  }
+  
+  const response = await fetch(`${API_BASE_URL}/api/cheerleaders`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': currentUser.id,
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Failed to create cheerleader');
+  }
+
+  return response.json();
+}
+
+// 応援団更新
+export async function updateCheerleader(id: string, data: Partial<CheerleaderRequest>): Promise<CheerleaderManagementResponse> {
+  const idToken = await getIdToken();
+  const currentUser = getCurrentUser();
+  
+  if (!currentUser) {
+    throw new Error('ログインが必要です');
+  }
+  
+  const response = await fetch(`${API_BASE_URL}/api/cheerleaders/${id}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': currentUser.id,
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Failed to update cheerleader');
+  }
+
+  return response.json();
+}
+
+// 応援団削除
+export async function deleteCheerleader(id: string): Promise<{ message: string }> {
+  const idToken = await getIdToken();
+  const currentUser = getCurrentUser();
+  
+  if (!currentUser) {
+    throw new Error('ログインが必要です');
+  }
+  
+  const response = await fetch(`${API_BASE_URL}/api/cheerleaders/${id}`, {
+    method: 'DELETE',
+    headers: {
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': currentUser.id,
+    },
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Failed to delete cheerleader');
+  }
+
+  return response.json();
+}
+
+// 応援団の表示/非表示切り替え
+export async function toggleCheerleaderActive(id: string): Promise<CheerleaderManagementResponse> {
+  const idToken = await getIdToken();
+  const currentUser = getCurrentUser();
+  
+  if (!currentUser) {
+    throw new Error('ログインが必要です');
+  }
+  
+  const response = await fetch(`${API_BASE_URL}/api/cheerleaders/${id}/toggle`, {
+    method: 'PUT',
+    headers: {
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': currentUser.id,
+    },
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Failed to toggle cheerleader');
+  }
+
+  return response.json();
+}
+
+// 応援団の順序変更
+export async function updateCheerleaderOrder(cheerleaderIds: string[]): Promise<{ message: string }> {
+  const idToken = await getIdToken();
+  const currentUser = getCurrentUser();
+  
+  if (!currentUser) {
+    throw new Error('ログインが必要です');
+  }
+  
+  const response = await fetch(`${API_BASE_URL}/api/cheerleaders/order`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': currentUser.id,
+    },
+    body: JSON.stringify({ cheerleaderIds }),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Failed to update cheerleader order');
   }
 
   return response.json();

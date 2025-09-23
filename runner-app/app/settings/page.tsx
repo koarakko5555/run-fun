@@ -77,6 +77,29 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        {/* アプリ設定 */}
+        <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
+          <h2 className="text-xl font-semibold text-gray-700 mb-4">
+            アプリ設定
+          </h2>
+
+          <div className="space-y-4">
+            {/* 応援団設定 */}
+            <div className="border-b border-gray-200 pb-4">
+              <h3 className="font-medium text-gray-800 mb-2">応援団設定</h3>
+              <p className="text-sm text-gray-600 mb-3">
+                応援団の追加、編集、削除ができます
+              </p>
+              <Link
+                href="/cheerleaders"
+                className="inline-block bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition-colors"
+              >
+                応援団を管理
+              </Link>
+            </div>
+          </div>
+        </div>
+
         {/* アカウント操作 */}
         <div className="bg-white rounded-lg shadow-lg p-6">
           <h2 className="text-xl font-semibold text-gray-700 mb-4">
