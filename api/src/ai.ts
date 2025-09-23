@@ -1,5 +1,6 @@
 import { VertexAI } from '@google-cloud/vertexai';
-import { Run } from './types';
+import { Run, CheerleaderResponse } from './types';
+import { getActiveCheerleaders, generateCheerleaderPrompt } from './cheerleaders';
 
 // Vertex AI インスタンス
 const vertexAI = new VertexAI({
@@ -59,22 +60,47 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   ]);
 }
 
-// フォールバック応答を生成
-function generateFallbackResponse(
+// 単一キャラクターのフォールバック応答を生成
+function generateCheerleaderFallbackResponse(
+  cheerleaderId: string,
   runData: { distance: number; duration: number; mood: string },
   streak: number
 ): { reply: string; summary1line: string } {
   const { distance, duration, mood } = runData;
   
-  // 気分に応じたフォールバック応答
-  let reply = '今日もお疲れ様でした！一緒に走れて楽しかったです 🏃‍♂️';
+  // キャラクター別のフォールバック応答
+  const fallbacks: Record<string, { good: string; neutral: string; bad: string }> = {
+    miki: {
+      good: '今日も一緒に走れて楽しかった！いいペースで走れたね ✨',
+      neutral: '今日も一緒に走れて良かった！少しずつでも続けることが大切だよ 🎉',
+      bad: '今日は調子が悪かったみたいだけど、一緒に走れて嬉しかったよ！明日はもっと楽しく走れるよ 💪'
+    },
+    takeshi: {
+      good: `${distance}km、${duration}分の記録確認。前回と比較して分析中だ`,
+      neutral: `データを見る限り、着実に継続できている。${distance}kmは適切な距離だ`,
+      bad: `今日は${distance}kmだったが、継続することが最も重要な指標だ`
+    },
+    saki: {
+      good: `お疲れ様！${distance}kmを${duration}分、いいペースで走れたね`,
+      neutral: `お疲れ様！今日も${distance}km完走。継続が一番大切だよ`,
+      bad: `お疲れ様！調子が悪い日もあるけど、${distance}km走れたのは立派だ`
+    },
+    yuu: {
+      good: '今日も頑張ったね。一緒に走れて嬉しかったよ 😌',
+      neutral: '今日も頑張ったね。無理しないで、自分のペースで大丈夫だよ',
+      bad: '今日は大変だったね。でも最後まで走れたのは素晴らしいよ 💚'
+    }
+  };
+  
+  const cheerleaderFallbacks = fallbacks[cheerleaderId] || fallbacks.miki;
+  let reply: string;
   
   if (mood === '🙁') {
-    reply = '今日は調子が悪かったみたいだけど、一緒に走れて嬉しかったよ！明日はもっと楽しく走れるよ 🏃‍♂️';
+    reply = cheerleaderFallbacks.bad;
   } else if (mood === '😐') {
-    reply = '今日も一緒に走れて良かった！少しずつでも続けることが大切だよ 🏃‍♂️';
-  } else if (mood === '🙂') {
-    reply = '今日も一緒に走れて楽しかった！いいペースで走れたね 🏃‍♂️';
+    reply = cheerleaderFallbacks.neutral;
+  } else {
+    reply = cheerleaderFallbacks.good;
   }
   
   const summary1line = `[Summary: 継続${streak}日目、お疲れ様でした！]`;
@@ -82,26 +108,19 @@ function generateFallbackResponse(
   return { reply, summary1line };
 }
 
-// Gemini 2.0 を使用してAI応答を生成
-export async function generateAIResponse(
+// 単一キャラクターのAI応答を生成
+async function generateSingleCheerleaderResponse(
+  cheerleaderId: string,
   runData: {
     distance: number;
     duration: number;
     mood: '🙂' | '😐' | '🙁';
   },
-  recentRuns: Run[],
+  recentRunsSummary: string,
   streak: number
 ): Promise<{ reply: string; summary1line: string }> {
   try {
-    const recentRunsSummary = createRecentRunsSummary(recentRuns);
-    
-    const prompt = PROMPT_TEMPLATE
-      .replace('{distance}', runData.distance.toString())
-      .replace('{duration}', runData.duration.toString())
-      .replace('{mood}', runData.mood)
-      .replace('{recent_runs_summary}', recentRunsSummary)
-      .replace('{streak}', streak.toString());
-
+    const prompt = generateCheerleaderPrompt(cheerleaderId, runData, recentRunsSummary, streak);
     const generativeModel = vertexAI.getGenerativeModel({ model });
     
     // 8秒のタイムアウトを設定
@@ -121,28 +140,65 @@ export async function generateAIResponse(
     
     // 応答を2行に分割
     const lines = text.trim().split('\n');
-    const reply = lines[0] || '今日もお疲れ様でした！一緒に走れて楽しかったです 🏃‍♂️';
+    const reply = lines[0] || '今日もお疲れ様でした！';
     const summary1line = lines[1] || `[Summary: 継続${streak}日目、お疲れ様でした！]`;
     
     return { reply, summary1line };
     
   } catch (error) {
-    console.error('Gemini API Error:', error);
+    console.error(`Gemini API Error for ${cheerleaderId}:`, error);
     
     // エラーの種類に応じた処理
     if (error instanceof Error) {
       if (error.message === 'API_TIMEOUT') {
-        console.warn('Gemini API タイムアウト - フォールバック応答を使用');
+        console.warn(`Gemini API タイムアウト (${cheerleaderId}) - フォールバック応答を使用`);
       } else if (error.message.includes('quota') || error.message.includes('limit')) {
-        console.warn('Gemini API クォータ制限 - フォールバック応答を使用');
+        console.warn(`Gemini API クォータ制限 (${cheerleaderId}) - フォールバック応答を使用`);
       } else if (error.message.includes('permission') || error.message.includes('auth')) {
-        console.error('Gemini API 認証エラー - 設定を確認してください');
+        console.error(`Gemini API 認証エラー (${cheerleaderId}) - 設定を確認してください`);
       }
     }
     
     // フォールバック応答を返す
-    return generateFallbackResponse(runData, streak);
+    return generateCheerleaderFallbackResponse(cheerleaderId, runData, streak);
   }
+}
+
+// 応援団全員からの応答を生成（並列処理）
+export async function generateCheerleaderResponses(
+  runData: {
+    distance: number;
+    duration: number;
+    mood: '🙂' | '😐' | '🙁';
+  },
+  recentRuns: Run[],
+  streak: number
+): Promise<CheerleaderResponse[]> {
+  const recentRunsSummary = createRecentRunsSummary(recentRuns);
+  const activeCheerleaders = getActiveCheerleaders();
+  
+  // 全キャラクターの応答を並列で生成
+  const responsePromises = activeCheerleaders.map(async (cheerleader) => {
+    const { reply, summary1line } = await generateSingleCheerleaderResponse(
+      cheerleader.id,
+      runData,
+      recentRunsSummary,
+      streak
+    );
+    
+    return {
+      id: cheerleader.id,
+      name: cheerleader.name,
+      personality: cheerleader.personality,
+      avatar: cheerleader.avatar,
+      color: cheerleader.color,
+      reply,
+      summary1line
+    };
+  });
+  
+  const responses = await Promise.all(responsePromises);
+  return responses;
 }
 
 // 次の提案を生成

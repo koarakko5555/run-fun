@@ -9,9 +9,19 @@ export interface RunRequest {
   mood: '🙂' | '😐' | '🙁';
 }
 
-export interface RunResponse {
+// 応援団キャラクター応答
+export interface CheerleaderResponse {
+  id: string;
+  name: string;
+  personality: string;
+  avatar: string;
+  color: string;
   reply: string;
   summary1line: string;
+}
+
+export interface RunResponse {
+  cheerleaders: CheerleaderResponse[];
   streak: number;
   nextSuggestion: string;
 }

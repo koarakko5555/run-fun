@@ -33,6 +33,28 @@ export interface Conversation {
   updatedAt: Date;
 }
 
+// 応援団キャラクター定義
+export interface Cheerleader {
+  id: string;
+  name: string;
+  personality: string;
+  color: string;
+  avatar: string;
+  traits: string[];
+  promptStyle: string;
+}
+
+// 応援団応答
+export interface CheerleaderResponse {
+  id: string;
+  name: string;
+  personality: string;
+  avatar: string;
+  color: string;
+  reply: string;
+  summary1line: string;
+}
+
 // API リクエスト/レスポンス型
 export interface RunRequest {
   distance: number;
@@ -41,8 +63,7 @@ export interface RunRequest {
 }
 
 export interface RunResponse {
-  reply: string;
-  summary1line: string;
+  cheerleaders: CheerleaderResponse[];
   streak: number;
   nextSuggestion: string;
 }

@@ -41,18 +41,12 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-100 p-4">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-100 pt-4 px-4">
       <div className="max-w-2xl mx-auto">
-        {/* ヘッダー */}
+        {/* ページタイトル */}
         <div className="mb-8">
-          <Link 
-            href="/"
-            className="inline-flex items-center text-blue-600 hover:text-blue-700 mb-4"
-          >
-            ← ホームに戻る
-          </Link>
           <h1 className="text-3xl font-bold text-gray-800">
-            アカウント設定
+            ⚙️ アカウント設定
           </h1>
         </div>
 

@@ -155,32 +155,16 @@ export default function GoalsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 pt-4 px-4">
       <div className="max-w-4xl mx-auto">
-        {/* ヘッダー */}
-        <div className="flex justify-between items-center mb-8">
-          <div>
-            <h1 className="text-4xl font-bold text-gray-800 mb-2">
-              🎯 目標設定
-            </h1>
-            <p className="text-xl text-gray-600">
-              あなたの目標を設定して、一緒に達成しましょう！
-            </p>
-          </div>
-          <div className="space-x-4">
-            <button
-              onClick={() => router.push('/')}
-              className="bg-gray-500 text-white py-2 px-4 rounded-md hover:bg-gray-600 transition-colors"
-            >
-              ← ホーム
-            </button>
-            <button
-              onClick={() => signOut()}
-              className="bg-red-500 text-white py-2 px-4 rounded-md hover:bg-red-600 transition-colors"
-            >
-              ログアウト
-            </button>
-          </div>
+        {/* ページタイトル */}
+        <div className="mb-8">
+          <h1 className="text-4xl font-bold text-gray-800 mb-2">
+            🎯 目標設定
+          </h1>
+          <p className="text-xl text-gray-600">
+            あなたの目標を設定して、一緒に達成しましょう！
+          </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">

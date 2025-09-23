@@ -12,7 +12,7 @@ console.log(`🌍 Environment: ${isProduction ? 'Production' : 'Development (Loc
 
 // 条件分岐でデータベースサービスをインポート
 let userService: any, runService: any, conversationService: any, goalService: any;
-let generateAIResponse: any, generateNextSuggestion: any;
+let generateCheerleaderResponses: any, generateNextSuggestion: any;
 
 if (isProduction) {
   try {
@@ -22,7 +22,7 @@ if (isProduction) {
     runService = dbModule.runService;
     conversationService = dbModule.conversationService;
     goalService = dbModule.goalService;
-    generateAIResponse = aiModule.generateAIResponse;
+    generateCheerleaderResponses = aiModule.generateCheerleaderResponses;
     generateNextSuggestion = aiModule.generateNextSuggestion;
     console.log('✅ Production database modules loaded');
   } catch (error) {
@@ -38,28 +38,50 @@ if (isProduction) {
     goalService = localDbModule.goalService;
     console.log('✅ Local database modules loaded');
     
-    // AI機能のフォールバック（ローカル開発用）
-    generateAIResponse = async (runData: any, recentRuns: any, streak: number, userGoal: any = null) => {
-      const encouragements = [
-        '素晴らしい走りだったね！今日も一緒に走れて楽しかった',
-        'いいペースで走れたね！とても安定していたよ',
-        '今日の調子はどうだった？一緒に走れて嬉しいよ',
-        'お疲れ様！今日もよく頑張ったね'
+    // ローカル開発用のモック応援団機能
+    generateCheerleaderResponses = async (runData: any, recentRuns: any, streak: number) => {
+      const mockCheerleaders = [
+        {
+          id: 'miki',
+          name: 'ミキ',
+          personality: 'cheerleader',
+          avatar: '📣',
+          color: '#FF6B9D',
+          reply: '素晴らしい走りだったね！今日も一緒に走れて楽しかった ✨',
+          summary1line: `[Summary: 継続${streak}日目、いいペースだったよ！]`
+        },
+        {
+          id: 'takeshi',
+          name: 'タケシ',
+          personality: 'analyst',
+          avatar: '🧠',
+          color: '#4A90E2',
+          reply: `${runData.distance}km、${runData.duration}分の記録を確認。着実に成長している`,
+          summary1line: `[Summary: 継続${streak}日目、データ的に良好]`
+        },
+        {
+          id: 'saki',
+          name: 'サキ',
+          personality: 'coach',
+          avatar: '💪',
+          color: '#F5A623',
+          reply: `お疲れ様！${runData.distance}kmを完走、次回も期待してるよ`,
+          summary1line: `[Summary: 継続${streak}日目、実力向上中]`
+        },
+        {
+          id: 'yuu',
+          name: 'ユウ',
+          personality: 'healer',
+          avatar: '😌',
+          color: '#7ED321',
+          reply: '今日も頑張ったね。一緒に走れて嬉しかったよ 😌',
+          summary1line: `[Summary: 継続${streak}日目、無理せずいこう]`
+        }
       ];
       
-      const randomEncouragement = encouragements[Math.floor(Math.random() * encouragements.length)];
-      
-      // 目標がある場合は目標に言及
-      let goalMessage = '';
-      if (userGoal && userGoal.isActive) {
-        goalMessage = ` 「${userGoal.title}」に向けて順調だね！`;
-      }
-      
-      return {
-        reply: `${randomEncouragement}🏃‍♂️ ${runData.distance}kmを${runData.duration}分で走ったね！${goalMessage}`,
-        summary1line: `継続${streak + 1}日目、前回比+${(runData.distance - 5).toFixed(1)}km、明日は${Math.round(runData.duration * 0.8)}分ゆるジョグがおすすめ`
-      };
+      return mockCheerleaders;
     };
+    console.log('✅ Mock cheerleader responses loaded');
     
     generateNextSuggestion = (runData: any, streak: number, userGoal: any = null) => {
       const baseTime = Math.round(runData.duration * 0.8);
@@ -231,31 +253,41 @@ app.post('/api/run', async (req, res) => {
       console.warn('目標取得でエラーが発生しました:', goalError);
     }
 
-    // AI応答生成（エラーハンドリング強化）
-    let reply, summary1line;
+    // 応援団応答生成（エラーハンドリング強化）
+    let cheerleaders;
+    console.log('🎭 Generating cheerleader responses...');
     try {
-      const aiResponse = await generateAIResponse(
+      cheerleaders = await generateCheerleaderResponses(
         { distance, duration, mood },
         recentRuns,
-        streak,
-        userGoal
+        streak
       );
-      reply = aiResponse.reply;
-      summary1line = aiResponse.summary1line;
+      console.log('✅ Cheerleader responses generated:', cheerleaders.length, 'members');
     } catch (aiError) {
-      console.warn('AI応答生成でエラーが発生しました、フォールバックを使用:', aiError);
+      console.warn('❌ 応援団応答生成でエラーが発生しました、フォールバックを使用:', aiError);
       // フォールバック応答
-      reply = `素晴らしい！${distance}kmを${duration}分で走ったね！今日も一緒に走れて楽しかった🏃‍♂️`;
-      summary1line = `継続${streak + 1}日目、前回比+${(distance - 5).toFixed(1)}km、明日は${Math.round(duration * 0.8)}分ゆるジョグがおすすめ`;
+      cheerleaders = [
+        {
+          id: 'fallback',
+          name: '応援団',
+          personality: 'supportive',
+          avatar: '🏃‍♂️',
+          color: '#4A90E2',
+          reply: `素晴らしい！${distance}kmを${duration}分で走ったね！今日も一緒に走れて楽しかった🏃‍♂️`,
+          summary1line: `継続${streak + 1}日目、前回比+${(distance - 5).toFixed(1)}km、明日は${Math.round(duration * 0.8)}分ゆるジョグがおすすめ`
+        }
+      ];
+      console.log('⚠️ Using fallback cheerleader response');
     }
     
-    // 会話保存
+    // 会話保存（応援団の最初のメンバーの応答を代表として保存）
+    const representativeCheerleader = cheerleaders[0];
     await conversationService.createConversation(
       userId,
       run.id,
       `${distance}km走りました！${duration}分で、気分は${mood}です`,
-      reply,
-      summary1line
+      representativeCheerleader.reply,
+      representativeCheerleader.summary1line
     );
     
     // 次の提案生成（目標を考慮）
@@ -268,12 +300,12 @@ app.post('/api/run', async (req, res) => {
     });
     
     const response: RunResponse = {
-      reply,
-      summary1line,
+      cheerleaders,
       streak,
       nextSuggestion,
     };
     
+    console.log('📤 Sending response:', JSON.stringify(response, null, 2));
     res.json(response);
     
   } catch (error) {

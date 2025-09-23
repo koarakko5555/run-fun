@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { submitRun, RunRequest } from '../src/lib/api';
+import { submitRun, RunRequest, CheerleaderResponse } from '../src/lib/api';
 import { useAuth } from '../src/contexts/AuthContext';
 import { ChatContainer } from '../src/components/ChatContainer';
 
@@ -19,8 +19,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [newChatMessage, setNewChatMessage] = useState<{
     userMsg: string;
-    aiReply: string;
-    summary1line: string;
+    cheerleaders: CheerleaderResponse[];
     timestamp: Date;
   } | null>(null);
 
@@ -61,8 +60,7 @@ export default function Home() {
       const userMessage = `${runData.distance}km走りました！${runData.duration}分で、気分は${runData.mood}です`;
       setNewChatMessage({
         userMsg: userMessage,
-        aiReply: result.reply,
-        summary1line: result.summary1line,
+        cheerleaders: result.cheerleaders,
         timestamp: new Date()
       });
       
@@ -75,44 +73,16 @@ export default function Home() {
 
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 pt-4 px-4">
       <div className="max-w-4xl mx-auto">
-        {/* ヘッダー */}
-        <div className="flex justify-between items-center mb-8">
-          <div className="text-center flex-1">
-            <h1 className="text-5xl font-bold text-gray-800 mb-2">
-              Hello {user.displayName || 'Friend'}! 👋
-            </h1>
-            <p className="text-xl text-gray-600">
-              イマジナリーフレンズと一緒に走ろう
-            </p>
-          </div>
-          <div className="ml-4">
-            <div className="bg-white rounded-lg shadow p-4 min-w-[200px]">
-              <div className="text-sm text-gray-600 mb-2">ログイン中</div>
-              <div className="font-medium text-gray-800 mb-3">{user.displayName || 'ユーザー'}</div>
-              <div className="space-y-2">
-                <button
-                  onClick={() => router.push('/goals')}
-                  className="w-full bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 transition-colors text-sm"
-                >
-                  🎯 目標
-                </button>
-                <button
-                  onClick={() => router.push('/settings')}
-                  className="w-full bg-gray-500 text-white py-2 px-4 rounded-md hover:bg-gray-600 transition-colors text-sm"
-                >
-                  設定
-                </button>
-                <button
-                  onClick={() => signOut()}
-                  className="w-full bg-red-500 text-white py-2 px-4 rounded-md hover:bg-red-600 transition-colors text-sm"
-                >
-                  ログアウト
-                </button>
-              </div>
-            </div>
-          </div>
+        {/* ウェルカムメッセージ */}
+        <div className="text-center mb-8">
+          <h1 className="text-5xl font-bold text-gray-800 mb-2">
+            Hello {user.displayName || 'Friend'}! 👋
+          </h1>
+          <p className="text-xl text-gray-600">
+            イマジナリーフレンズと一緒に走ろう
+          </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
