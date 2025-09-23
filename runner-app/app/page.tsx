@@ -79,7 +79,7 @@ export default function Home() {
       setResponse(result);
       
       // チャット用のメッセージを作成
-      const userMessage = `${runData.distance}km走りました！${runData.duration}分です${runData.comment ? `\n「${runData.comment}」` : ''}`;
+      const userMessage = `${runData.distance}km走りました！${runData.duration}分です${runData.comment ? `\n${runData.comment}` : ''}`;
       setNewChatMessage({
         userMsg: userMessage,
         cheerleaders: result.cheerleaders,

@@ -8,7 +8,7 @@ const vertexAI = new VertexAI({
   location: 'asia-northeast1',
 });
 
-const model = 'gemini-2.0-flash-exp';
+const model = 'gemini-1.5-flash';
 
 // プロンプトテンプレート
 const PROMPT_TEMPLATE = `
@@ -177,6 +177,7 @@ export async function generateSingleCheerleaderResponse(
 ): Promise<{ reply: string; summary1line: string }> {
   try {
     const prompt = generateCheerleaderPrompt(cheerleaderId, runData, recentRunsSummary, streak);
+    console.log(`🎭 Generated prompt for ${cheerleaderId}:`, prompt); // デバッグログ追加
     const generativeModel = vertexAI.getGenerativeModel({ model });
     
     // 8秒のタイムアウトを設定
@@ -193,11 +194,13 @@ export async function generateSingleCheerleaderResponse(
 
     const response = result.response;
     const text = response.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    console.log(`🤖 Raw AI response for ${cheerleaderId}:`, text); // デバッグログ追加
     
     // 応答を2行に分割
     const lines = text.trim().split('\n');
     let reply = lines[0] || '今日もお疲れ様でした！';
     const summary1line = lines[1] || `[Summary: 継続${streak}日目、お疲れ様でした！]`;
+    console.log(`📝 Processed reply for ${cheerleaderId}: "${reply}" (${reply.length}字)`); // デバッグログ追加
     
     // 応答が短すぎる場合（100字未満）は再生成を試行
     if (reply.length < 100) {
@@ -217,10 +220,13 @@ export async function generateSingleCheerleaderResponse(
         );
         
         const retryText = retryResult.response.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        console.log(`🔄 Retry AI response for ${cheerleaderId}:`, retryText); // デバッグログ追加
         const retryLines = retryText.trim().split('\n');
         if (retryLines[0] && retryLines[0].length >= 100) {
           reply = retryLines[0];
-          console.log(`再生成成功: ${reply.length}字`);
+          console.log(`✅ 再生成成功: ${reply.length}字`);
+        } else {
+          console.log(`❌ 再生成も短い: ${retryLines[0]?.length || 0}字`);
         }
       } catch (retryError) {
         console.warn('再生成に失敗:', retryError);
