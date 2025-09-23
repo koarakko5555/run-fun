@@ -292,9 +292,11 @@ export const cheerleaderService = {
   },
 
   // 応援団更新
-  async updateCheerleader(cheerleaderId: string, updates: Partial<CheerleaderRequest>): Promise<UserCheerleader | null> {
+  async updateCheerleader(cheerleaderId: string, updates: Partial<CheerleaderRequest & { imageUrl?: string }>): Promise<UserCheerleader | null> {
     const cheerleader = localDB.userCheerleaders.get(cheerleaderId);
     if (!cheerleader) {
+      console.log(`❌ Cheerleader not found: ${cheerleaderId}`);
+      console.log('Available cheerleaders:', Array.from(localDB.userCheerleaders.keys()));
       return null;
     }
 
@@ -314,7 +316,13 @@ export const cheerleaderService = {
     };
     
     localDB.userCheerleaders.set(cheerleaderId, updatedCheerleader);
+    console.log(`✅ Cheerleader updated: ${cheerleaderId}`);
     return updatedCheerleader;
+  },
+
+  // 応援団取得（ID指定）
+  async getCheerleaderById(cheerleaderId: string): Promise<UserCheerleader | null> {
+    return localDB.userCheerleaders.get(cheerleaderId) || null;
   },
 
   // 応援団削除

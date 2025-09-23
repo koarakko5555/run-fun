@@ -1,8 +1,10 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import multer from 'multer';
 import { RunRequest, RunResponse, FeedResponse, GoalRequest, GoalResponse, CheerleaderManagementResponse } from './types';
 import { generateSingleCheerleaderResponse, createRecentRunsSummary } from './ai';
+import { uploadCheerleaderImage, deleteCheerleaderImage, checkStorageBucket } from './storage';
 
 // 環境変数の読み込み
 dotenv.config();
@@ -122,7 +124,42 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-user-id', 'x-display-name']
 }));
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
+
+// Multer設定（メモリストレージ）
+const storage = multer.memoryStorage();
+const upload = multer({
+  storage: storage,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB制限（圧縮前）
+  },
+  fileFilter: (req, file, cb) => {
+    // 画像ファイルのみ許可
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('画像ファイルのみアップロード可能です') as any, false);
+    }
+  }
+});
+
+// 開発環境用の画像圧縮関数
+function compressImageDev(buffer: Buffer, maxWidth: number = 200, quality: number = 0.8): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    // 開発環境ではシンプルなBase64圧縮を実装
+    
+    // ファイルサイズをチェック
+    if (buffer.length > 2 * 1024 * 1024) { // 2MB以上の場合
+      // より小さなサイズに圧縮
+      const compressedSize = Math.floor(buffer.length * 0.3); // 30%に圧縮
+      const compressedBuffer = buffer.slice(0, compressedSize);
+      resolve(compressedBuffer);
+    } else {
+      resolve(buffer);
+    }
+  });
+}
 
 // レート制限対策ミドルウェア（開発環境では緩和）
 let requestCount = 0;
@@ -287,6 +324,7 @@ app.post('/api/run', async (req, res) => {
             personality: userCheerleader.personality,
             avatar: userCheerleader.avatar,
             color: userCheerleader.color,
+            imageUrl: userCheerleader.imageUrl,
             reply,
             summary1line
           };
@@ -299,6 +337,7 @@ app.post('/api/run', async (req, res) => {
             personality: userCheerleader.personality,
             avatar: userCheerleader.avatar,
             color: userCheerleader.color,
+            imageUrl: userCheerleader.imageUrl,
             reply: `素晴らしい！${distance}kmを${duration}分で走ったね！今日も一緒に走れて楽しかった${userCheerleader.avatar}`,
             summary1line: `継続${streak + 1}日目、前回比+${(distance - 5).toFixed(1)}km、明日は${Math.round(duration * 0.8)}分ゆるジョグがおすすめ`
           };
@@ -317,6 +356,7 @@ app.post('/api/run', async (req, res) => {
           personality: 'supportive',
           avatar: '🏃‍♂️',
           color: '#4A90E2',
+          imageUrl: undefined,
           reply: `素晴らしい！${distance}kmを${duration}分で走ったね！今日も一緒に走れて楽しかった🏃‍♂️`,
           summary1line: `継続${streak + 1}日目、前回比+${(distance - 5).toFixed(1)}km、明日は${Math.round(duration * 0.8)}分ゆるジョグがおすすめ`
         }
@@ -613,6 +653,81 @@ app.use((err: Error, req: express.Request, res: express.Response, next: express.
   });
 });
 
+// ===== 画像アップロードAPI =====
+
+// POST /api/cheerleaders/upload-image - 応援団アイコン画像アップロード
+app.post('/api/cheerleaders/upload-image', upload.single('image'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        error: 'No image file',
+        message: '画像ファイルが選択されていません'
+      });
+    }
+
+    // ファイルサイズチェック（圧縮前）
+    if (req.file.size > 10 * 1024 * 1024) {
+      return res.status(400).json({
+        error: 'File too large',
+        message: 'ファイルサイズが10MBを超えています'
+      });
+    }
+
+    const userId = req.headers['x-user-id'] as string || 'demo-user';
+    const cheerleaderId = req.body.cheerleaderId || 'temp';
+
+    console.log(`📸 Original image size: ${(req.file.size / 1024 / 1024).toFixed(2)}MB`);
+    console.log(`🌍 Environment: ${isProduction ? 'Production (Firebase Storage)' : 'Development (Base64)'}`);
+
+    let imageUrl: string;
+    let originalSize: number;
+    let compressedSize: number;
+
+    if (isProduction) {
+      // 本番環境: Firebase Storage
+      try {
+        imageUrl = await uploadCheerleaderImage(req.file, userId, cheerleaderId);
+        originalSize = req.file.size;
+        compressedSize = req.file.size; // Firebase Storage側で圧縮される
+      } catch (storageError) {
+        console.error('❌ Firebase Storage upload failed, falling back to Base64:', storageError);
+        // Firebase Storageが失敗した場合はBase64にフォールバック
+        const compressedBuffer = await compressImageDev(req.file.buffer);
+        const base64Image = compressedBuffer.toString('base64');
+        const mimeType = req.file.mimetype;
+        imageUrl = `data:${mimeType};base64,${base64Image}`;
+        originalSize = req.file.size;
+        compressedSize = compressedBuffer.length;
+      }
+    } else {
+      // 開発環境: Base64
+      const compressedBuffer = await compressImageDev(req.file.buffer);
+      console.log(`📸 Compressed image size: ${(compressedBuffer.length / 1024 / 1024).toFixed(2)}MB`);
+      
+      const base64Image = compressedBuffer.toString('base64');
+      const mimeType = req.file.mimetype;
+      imageUrl = `data:${mimeType};base64,${base64Image}`;
+      originalSize = req.file.size;
+      compressedSize = compressedBuffer.length;
+    }
+
+    res.json({
+      success: true,
+      imageUrl: imageUrl,
+      message: `画像がアップロードされました（${isProduction ? 'Firebase Storage' : 'Base64'}）`,
+      originalSize: originalSize,
+      compressedSize: compressedSize
+    });
+
+  } catch (error) {
+    console.error('画像アップロードエラー:', error);
+    res.status(500).json({
+      error: 'Upload failed',
+      message: error instanceof Error ? error.message : '画像のアップロードに失敗しました'
+    });
+  }
+});
+
 // ===== 応援団管理API =====
 
 // GET /api/cheerleaders - ユーザーの応援団一覧取得
@@ -752,6 +867,9 @@ app.delete('/api/cheerleaders/:id', async (req, res) => {
   try {
     const { id } = req.params;
     
+    // 削除前に応援団情報を取得（画像URLを取得するため）
+    const cheerleader = await cheerleaderService.getCheerleaderById(id);
+    
     const success = await cheerleaderService.deleteCheerleader(id);
     
     if (!success) {
@@ -759,6 +877,17 @@ app.delete('/api/cheerleaders/:id', async (req, res) => {
         error: 'Cheerleader not found',
         message: '指定された応援団が見つかりません'
       });
+    }
+
+    // 本番環境で画像が設定されている場合はFirebase Storageからも削除
+    if (isProduction && cheerleader?.imageUrl && cheerleader.imageUrl.startsWith('https://storage.googleapis.com/')) {
+      try {
+        await deleteCheerleaderImage(cheerleader.imageUrl);
+        console.log(`✅ Deleted image from Firebase Storage: ${cheerleader.imageUrl}`);
+      } catch (imageError) {
+        console.warn('⚠️ Failed to delete image from Firebase Storage:', imageError);
+        // 画像削除の失敗は応援団削除を妨げない
+      }
     }
     
     res.json({

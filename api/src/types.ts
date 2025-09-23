@@ -52,6 +52,7 @@ export interface CheerleaderResponse {
   personality: string;
   avatar: string;
   color: string;
+  imageUrl?: string; // アップロードされた画像のURL（オプション）
   reply: string;
   summary1line: string;
 }
@@ -108,6 +109,7 @@ export interface UserCheerleader {
   personality: string;
   color: string;
   avatar: string;
+  imageUrl?: string; // アップロードされた画像のURL（オプション）
   traits: string[];
   promptStyle: string;
   isActive: boolean; // 表示/非表示の切り替え
@@ -123,6 +125,7 @@ export interface CheerleaderRequest {
   personality: string;
   color: string;
   avatar: string;
+  imageUrl?: string; // アップロードされた画像のURL（オプション）
   traits: string[];
   promptStyle: string;
 }

@@ -261,11 +261,21 @@ export default function Home() {
                             : 'bg-gray-50 border border-gray-200'
                         }`}
                       >
-                        <div 
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-xs"
-                          style={{ backgroundColor: cheerleader.color }}
-                        >
-                          <span>{cheerleader.avatar}</span>
+                        <div className="relative">
+                          {cheerleader.imageUrl ? (
+                            <img
+                              src={cheerleader.imageUrl}
+                              alt={cheerleader.name}
+                              className="w-6 h-6 rounded-full object-cover border border-white shadow-sm"
+                            />
+                          ) : (
+                            <div 
+                              className="w-6 h-6 rounded-full flex items-center justify-center text-xs"
+                              style={{ backgroundColor: cheerleader.color }}
+                            >
+                              <span>{cheerleader.avatar}</span>
+                            </div>
+                          )}
                         </div>
                         <span className={`font-medium ${
                           cheerleader.isActive ? 'text-blue-800' : 'text-gray-600'

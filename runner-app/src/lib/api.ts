@@ -16,6 +16,7 @@ export interface CheerleaderResponse {
   personality: string;
   avatar: string;
   color: string;
+  imageUrl?: string; // アップロードされた画像のURL（オプション）
   reply: string;
   summary1line: string;
 }
@@ -85,6 +86,7 @@ export interface UserCheerleader {
   personality: string;
   color: string;
   avatar: string;
+  imageUrl?: string; // アップロードされた画像のURL（オプション）
   traits: string[];
   promptStyle: string;
   isActive: boolean;
@@ -99,6 +101,7 @@ export interface CheerleaderRequest {
   personality: string;
   color: string;
   avatar: string;
+  imageUrl?: string; // アップロードされた画像のURL（オプション）
   traits: string[];
   promptStyle: string;
 }
@@ -400,6 +403,40 @@ export async function updateCheerleaderOrder(cheerleaderIds: string[]): Promise<
   if (!response.ok) {
     const error = await response.json();
     throw new Error(error.message || 'Failed to update cheerleader order');
+  }
+
+  return response.json();
+}
+
+// 画像アップロード
+export async function uploadCheerleaderImage(file: File): Promise<{ 
+  imageUrl: string; 
+  originalSize?: number; 
+  compressedSize?: number; 
+}> {
+  const idToken = await getIdToken();
+  const currentUser = getCurrentUser();
+  
+  if (!currentUser) {
+    throw new Error('ログインが必要です');
+  }
+
+  // FormDataを作成
+  const formData = new FormData();
+  formData.append('image', file);
+
+  const response = await fetch(`${API_BASE_URL}/api/cheerleaders/upload-image`, {
+    method: 'POST',
+    headers: {
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': currentUser.id,
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Failed to upload image');
   }
 
   return response.json();

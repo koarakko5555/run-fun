@@ -26,12 +26,20 @@ export const CheerleaderMessage: React.FC<CheerleaderMessageProps> = ({
     <div className={`flex mb-4 justify-start ${isAnimated ? 'animate-fade-in-up' : ''}`}>
       {/* キャラクターアバター */}
       <div className="flex-shrink-0 mr-3">
-        <div 
-          className="w-10 h-10 rounded-full flex items-center justify-center text-lg shadow-md"
-          style={{ backgroundColor: cheerleader.color }}
-        >
-          <span>{cheerleader.avatar}</span>
-        </div>
+        {cheerleader.imageUrl ? (
+          <img
+            src={cheerleader.imageUrl}
+            alt={cheerleader.name}
+            className="w-10 h-10 rounded-full object-cover border-2 border-white shadow-md"
+          />
+        ) : (
+          <div 
+            className="w-10 h-10 rounded-full flex items-center justify-center text-lg shadow-md"
+            style={{ backgroundColor: cheerleader.color }}
+          >
+            <span>{cheerleader.avatar}</span>
+          </div>
+        )}
       </div>
       
       <div className="max-w-xs lg:max-w-md">

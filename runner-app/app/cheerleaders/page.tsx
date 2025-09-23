@@ -10,6 +10,7 @@ import {
   updateCheerleaderOrder,
   createCheerleader,
   updateCheerleader,
+  uploadCheerleaderImage,
   UserCheerleader,
   CheerleadersListResponse,
   CheerleaderRequest
@@ -193,11 +194,21 @@ function CheerleaderCard({ cheerleader, cheerleaders, onEdit, onDelete, onToggle
     <div className={`border rounded-lg p-4 ${cheerleader.isActive ? 'bg-white' : 'bg-gray-50'}`}>
       {/* アバターと名前 */}
       <div className="flex items-center space-x-3 mb-3">
-        <div 
-          className="w-12 h-12 rounded-full flex items-center justify-center text-xl shadow-sm"
-          style={{ backgroundColor: cheerleader.color }}
-        >
-          <span>{cheerleader.avatar}</span>
+        <div className="relative">
+          {cheerleader.imageUrl ? (
+            <img
+              src={cheerleader.imageUrl}
+              alt={cheerleader.name}
+              className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm"
+            />
+          ) : (
+            <div 
+              className="w-12 h-12 rounded-full flex items-center justify-center text-xl shadow-sm"
+              style={{ backgroundColor: cheerleader.color }}
+            >
+              <span>{cheerleader.avatar}</span>
+            </div>
+          )}
         </div>
         <div>
           <h3 className="font-semibold text-gray-900">{cheerleader.name}</h3>
@@ -282,11 +293,14 @@ function CheerleaderForm({ cheerleader, onClose, onSuccess }: CheerleaderFormPro
     personality: cheerleader?.personality || 'cheerleader',
     color: cheerleader?.color || '#FF6B9D',
     avatar: cheerleader?.avatar || '📣',
+    imageUrl: cheerleader?.imageUrl || '',
     traits: cheerleader?.traits || [],
     promptStyle: cheerleader?.promptStyle || ''
   });
 
   const [newTrait, setNewTrait] = useState('');
+  const [imagePreview, setImagePreview] = useState<string | null>(cheerleader?.imageUrl || null);
+  const [uploading, setUploading] = useState(false);
 
   const personalityOptions = [
     { value: 'cheerleader', label: '応援団' },
@@ -300,6 +314,9 @@ function CheerleaderForm({ cheerleader, onClose, onSuccess }: CheerleaderFormPro
     e.preventDefault();
     
     try {
+      console.log('📝 Submitting form data:', formData);
+      console.log('📝 Cheerleader ID:', cheerleader?.id);
+      
       if (cheerleader) {
         // 更新
         await updateCheerleader(cheerleader.id, formData);
@@ -309,6 +326,7 @@ function CheerleaderForm({ cheerleader, onClose, onSuccess }: CheerleaderFormPro
       }
       onSuccess();
     } catch (error) {
+      console.error('❌ Submit error:', error);
       alert(error instanceof Error ? error.message : '保存に失敗しました');
     }
   };
@@ -328,6 +346,48 @@ function CheerleaderForm({ cheerleader, onClose, onSuccess }: CheerleaderFormPro
       ...prev,
       traits: prev.traits.filter((_, i) => i !== index)
     }));
+  };
+
+  // 画像アップロード処理
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // ファイルサイズチェック（10MB）
+    if (file.size > 10 * 1024 * 1024) {
+      alert('ファイルサイズが10MBを超えています');
+      return;
+    }
+
+    // ファイル形式チェック
+    if (!file.type.startsWith('image/')) {
+      alert('画像ファイルのみアップロード可能です');
+      return;
+    }
+
+    try {
+      setUploading(true);
+      const result = await uploadCheerleaderImage(file);
+      setFormData(prev => ({ ...prev, imageUrl: result.imageUrl }));
+      setImagePreview(result.imageUrl);
+      
+      // 圧縮情報を表示
+      if (result.originalSize && result.compressedSize) {
+        const originalMB = (result.originalSize / 1024 / 1024).toFixed(2);
+        const compressedMB = (result.compressedSize / 1024 / 1024).toFixed(2);
+        console.log(`画像を圧縮しました: ${originalMB}MB → ${compressedMB}MB`);
+      }
+    } catch (error) {
+      alert(error instanceof Error ? error.message : '画像のアップロードに失敗しました');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  // 画像削除
+  const handleImageRemove = () => {
+    setFormData(prev => ({ ...prev, imageUrl: '' }));
+    setImagePreview(null);
   };
 
   return (
@@ -395,6 +455,57 @@ function CheerleaderForm({ cheerleader, onClose, onSuccess }: CheerleaderFormPro
                 placeholder="絵文字を入力"
                 required
               />
+            </div>
+
+            {/* アイコン画像 */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                アイコン画像（オプション）
+              </label>
+              
+              {/* 画像プレビュー */}
+              {imagePreview && (
+                <div className="mb-3 relative">
+                  <img
+                    src={imagePreview}
+                    alt="プレビュー"
+                    className="w-20 h-20 object-cover rounded-lg border border-gray-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleImageRemove}
+                    className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm hover:bg-red-600"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
+
+              {/* アップロードボタン */}
+              <div className="flex items-center space-x-2">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className="hidden"
+                  id="image-upload"
+                  disabled={uploading}
+                />
+                <label
+                  htmlFor="image-upload"
+                  className={`px-4 py-2 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 ${
+                    uploading ? 'opacity-50 cursor-not-allowed' : ''
+                  }`}
+                >
+                  {uploading ? 'アップロード中...' : '画像を選択'}
+                </label>
+                {imagePreview && (
+                  <span className="text-sm text-gray-500">画像が設定されています</span>
+                )}
+              </div>
+              <p className="text-xs text-gray-500 mt-1">
+                対応形式: JPG, PNG, GIF（最大10MB、自動圧縮されます）
+              </p>
             </div>
 
             {/* 色 */}
