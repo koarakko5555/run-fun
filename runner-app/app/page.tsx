@@ -12,7 +12,8 @@ export default function Home() {
   const router = useRouter();
   const [runData, setRunData] = useState<RunRequest>({
     distance: 0,
-    duration: 0
+    duration: 0,
+    comment: ''
   });
   const [isLoading, setIsLoading] = useState(false);
   const [response, setResponse] = useState<any>(null);
@@ -78,7 +79,7 @@ export default function Home() {
       setResponse(result);
       
       // チャット用のメッセージを作成
-      const userMessage = `${runData.distance}km走りました！${runData.duration}分です`;
+      const userMessage = `${runData.distance}km走りました！${runData.duration}分です${runData.comment ? `\n「${runData.comment}」` : ''}`;
       setNewChatMessage({
         userMsg: userMessage,
         cheerleaders: result.cheerleaders,
@@ -135,6 +136,23 @@ export default function Home() {
                     className="w-full px-4 py-3 border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-pink-300 text-gray-800 placeholder-gray-400 bg-white/50 transition-all duration-200"
                     placeholder="例: 30"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-3">
+                    一言コメント (任意)
+                  </label>
+                  <textarea
+                    value={runData.comment || ''}
+                    onChange={(e) => setRunData({...runData, comment: e.target.value})}
+                    className="w-full px-4 py-3 border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-pink-300 text-gray-800 placeholder-gray-400 bg-white/50 transition-all duration-200 resize-none"
+                    placeholder="例: 今日は調子が良かった！明日も頑張る！"
+                    rows={3}
+                    maxLength={100}
+                  />
+                  <div className="text-right text-xs text-gray-500 mt-1">
+                    {runData.comment?.length || 0}/100文字
+                  </div>
                 </div>
 
 

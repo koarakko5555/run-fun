@@ -62,6 +62,7 @@ export const runService = {
   async createRun(userId: string, runData: {
     distance: number;
     duration: number;
+    comment?: string;
   }): Promise<Run> {
     const id = generateId('run');
     const paceCalc = runData.duration / runData.distance; // min/km
@@ -73,6 +74,7 @@ export const runService = {
       distance: runData.distance,
       duration: runData.duration,
       paceCalc,
+      comment: runData.comment,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -392,22 +394,13 @@ export const cheerleaderService = {
 
     const defaultCheerleaders = [
       {
-        cheerleaderId: 'miki',
-        name: 'ミキ',
-        personality: 'cheerleader',
-        color: '#FF6B9D',
-        avatar: '📣',
-        traits: ['明るい', '元気', '褒め上手', '前向き'],
-        promptStyle: '明るく元気に、とにかく褒めて応援する。絵文字は✨🎉💪などを使用'
-      },
-      {
-        cheerleaderId: 'takeshi',
-        name: 'タケシ',
-        personality: 'analyst',
-        color: '#4A90E2',
-        avatar: '🧠',
-        traits: ['論理的', '分析好き', '冷静', 'データ重視'],
-        promptStyle: 'データや数値を交えて冷静に分析。成長や改善点を具体的に指摘'
+        cheerleaderId: 'yuu',
+        name: 'ユウ',
+        personality: 'healer',
+        color: '#7ED321',
+        avatar: '😌',
+        traits: ['優しい', '共感的', '癒し', 'メンタルケア'],
+        promptStyle: '優しく寄り添い、メンタル面をケア。頑張りを認めて安心感を与える'
       },
       {
         cheerleaderId: 'saki',
@@ -419,13 +412,22 @@ export const cheerleaderService = {
         promptStyle: '実践的なアドバイスと次回への提案。厳しくも愛のあるコーチング'
       },
       {
-        cheerleaderId: 'yuu',
-        name: 'ユウ',
-        personality: 'healer',
-        color: '#7ED321',
-        avatar: '😌',
-        traits: ['優しい', '共感的', '癒し', 'メンタルケア'],
-        promptStyle: '優しく寄り添い、メンタル面をケア。頑張りを認めて安心感を与える'
+        cheerleaderId: 'takeshi',
+        name: 'タケシ',
+        personality: 'analyst',
+        color: '#4A90E2',
+        avatar: '🧠',
+        traits: ['論理的', '分析好き', '冷静', 'データ重視'],
+        promptStyle: 'データや数値を交えて冷静に分析。成長や改善点を具体的に指摘'
+      },
+      {
+        cheerleaderId: 'miki',
+        name: 'ミキ',
+        personality: 'cheerleader',
+        color: '#FF6B9D',
+        avatar: '📣',
+        traits: ['明るい', '元気', '褒め上手', '前向き'],
+        promptStyle: '明るく元気に、とにかく褒めて応援する。絵文字は✨🎉💪などを使用'
       }
     ];
 

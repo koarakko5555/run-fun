@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Run Fun - AI相棒と一緒に走ろう",
-  description: "イマジナリーフレンズと一緒にランニングを楽しもう",
+  title: "らんらんるんるん",
+  description: "君自身の応援団と一緒にランニングを楽しもう",
 };
 
 export default function RootLayout({

@@ -1,4 +1,3 @@
-// シンプル認証システム（ローカルストレージベース）
 
 export interface AuthUser {
   id: string;
@@ -174,7 +173,7 @@ export const deleteAccount = async (): Promise<void> => {
   });
 };
 
-// 認証状態の監視（シンプル版）
+// 認証状態の監視
 export const onAuthStateChange = (callback: (user: AuthUser | null) => void) => {
   // 初回呼び出し
   callback(getCurrentUser());
@@ -198,7 +197,7 @@ export const onAuthStateChange = (callback: (user: AuthUser | null) => void) => 
   };
 };
 
-// IDトークン取得（シンプル版）
+// IDトークン取得
 export const getIdToken = async (): Promise<string | null> => {
   const user = getCurrentUser();
   return user ? `simple_token_${user.id}` : null;

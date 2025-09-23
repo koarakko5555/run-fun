@@ -196,11 +196,11 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
               />
             )}
             
-            {/* 応援団メッセージの順次表示（ミキ、タケシ、サキ、ユウの順） */}
+            {/* 応援団メッセージの順次表示（ユウ、サキ、タケシ、ミキの順） */}
             {isShowingCheerleaders && displayingCheerleaders
               .sort((a, b) => {
-                // 応援団の表示順序を定義（ミキ、タケシ、サキ、ユウの順）
-                const order = ['miki', 'takeshi', 'saki', 'yuu'];
+                // 応援団の表示順序を定義（ユウ、サキ、タケシ、ミキの順）
+                const order = ['yuu', 'saki', 'takeshi', 'miki'];
                 const aIndex = order.indexOf(a.id);
                 const bIndex = order.indexOf(b.id);
                 return aIndex - bIndex;

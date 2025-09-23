@@ -60,41 +60,104 @@ function generateCheerleaderFallbackResponse(
 ): { reply: string; summary1line: string } {
   const { distance, duration } = runData;
   
-  // キャラクター別のフォールバック応答
-  const fallbacks: Record<string, { good: string; neutral: string; bad: string }> = {
+  // キャラクター別のフォールバック応答（多様化）
+  const fallbacks: Record<string, { good: string[]; neutral: string[]; bad: string[] }> = {
     miki: {
-      good: '今日も一緒に走れて楽しかった！いいペースで走れたね ✨',
-      neutral: '今日も一緒に走れて良かった！少しずつでも続けることが大切だよ 🎉',
-      bad: '今日は調子が悪かったみたいだけど、一緒に走れて嬉しかったよ！明日はもっと楽しく走れるよ 💪'
+      good: [
+        '今日も一緒に走れて楽しかった！いいペースで走れたね ✨',
+        'すごいじゃん！今日も一緒に走れて最高だったよ 🎉',
+        'やったね！今日のランニング、一緒に走れて嬉しかった 💪',
+        '今日も一緒に走れて楽しかった！いい感じで走れたね ✨'
+      ],
+      neutral: [
+        '今日も一緒に走れて良かった！少しずつでも続けることが大切だよ 🎉',
+        '今日も一緒に走れて嬉しかった！継続は力なりだね 💪',
+        '今日も一緒に走れて楽しかった！無理しないで続けようね ✨',
+        '今日も一緒に走れて良かった！自分のペースで大丈夫だよ 🎉'
+      ],
+      bad: [
+        '今日は調子が悪かったみたいだけど、一緒に走れて嬉しかったよ！明日はもっと楽しく走れるよ 💪',
+        '今日は大変だったみたいだけど、一緒に走れて良かった！明日はきっと調子がいいよ ✨',
+        '今日は少し疲れていたみたいだけど、一緒に走れて嬉しかった！無理しないでね 🎉',
+        '今日は調子が悪かったみたいだけど、最後まで一緒に走れて良かった！明日はもっと楽しく走ろう 💪'
+      ]
     },
     takeshi: {
-      good: `${distance}km、${duration}分の記録確認。前回と比較して分析中だ`,
-      neutral: `データを見る限り、着実に継続できている。${distance}kmは適切な距離だ`,
-      bad: `今日は${distance}kmだったが、継続することが最も重要な指標だ`
+      good: [
+        `${distance}km、${duration}分の記録確認。前回と比較して分析中だ`,
+        `${distance}kmを${duration}分で完走。データを見る限り順調な成長だ`,
+        `記録: ${distance}km/${duration}分。継続的な改善が見られる`,
+        `${distance}kmの記録を確認。ペース配分も良好だ`
+      ],
+      neutral: [
+        `データを見る限り、着実に継続できている。${distance}kmは適切な距離だ`,
+        `${distance}kmの記録。継続性が最も重要な指標だ`,
+        `記録分析: ${distance}km。安定したペースで継続できている`,
+        `${distance}kmを記録。データ上、着実な進歩が見られる`
+      ],
+      bad: [
+        `今日は${distance}kmだったが、継続することが最も重要な指標だ`,
+        `${distance}kmの記録。短い距離でも継続に意味がある`,
+        `記録: ${distance}km。データ上、継続性が重要だ`,
+        `${distance}kmだったが、継続こそが成長の鍵だ`
+      ]
     },
     saki: {
-      good: `お疲れ様！${distance}kmを${duration}分、いいペースで走れたね`,
-      neutral: `お疲れ様！今日も${distance}km完走。継続が一番大切だよ`,
-      bad: `お疲れ様！調子が悪い日もあるけど、${distance}km走れたのは立派だ`
+      good: [
+        `お疲れ様！${distance}kmを${duration}分、いいペースで走れたね`,
+        `お疲れ様！今日も${distance}km完走。いい感じだよ`,
+        `お疲れ様！${distance}kmを${duration}分、順調に走れたね`,
+        `お疲れ様！今日の${distance}km、いいペースだったよ`
+      ],
+      neutral: [
+        `お疲れ様！今日も${distance}km完走。継続が一番大切だよ`,
+        `お疲れ様！${distance}km走れたね。無理しないで続けよう`,
+        `お疲れ様！今日も${distance}km。自分のペースで大丈夫だよ`,
+        `お疲れ様！${distance}km完走。継続は力なりだね`
+      ],
+      bad: [
+        `お疲れ様！調子が悪い日もあるけど、${distance}km走れたのは立派だ`,
+        `お疲れ様！今日は大変だったけど、${distance}km走れたのは素晴らしい`,
+        `お疲れ様！調子が悪い日もあるけど、最後まで走れたのは立派だよ`,
+        `お疲れ様！今日は少し疲れていたけど、${distance}km走れたのは偉いよ`
+      ]
     },
     yuu: {
-      good: '今日も頑張ったね。一緒に走れて嬉しかったよ 😌',
-      neutral: '今日も頑張ったね。無理しないで、自分のペースで大丈夫だよ',
-      bad: '今日は大変だったね。でも最後まで走れたのは素晴らしいよ 💚'
+      good: [
+        '今日も頑張ったね。一緒に走れて嬉しかったよ 😌',
+        '今日も頑張ったね。一緒に走れて楽しかったよ 💚',
+        '今日も頑張ったね。一緒に走れて幸せだったよ 😌',
+        '今日も頑張ったね。一緒に走れて心が温まったよ 💚'
+      ],
+      neutral: [
+        '今日も頑張ったね。無理しないで、自分のペースで大丈夫だよ',
+        '今日も頑張ったね。無理しないで、続けることが大切だよ',
+        '今日も頑張ったね。無理しないで、自分のペースで続けようね',
+        '今日も頑張ったね。無理しないで、継続は力なりだよ'
+      ],
+      bad: [
+        '今日は大変だったね。でも最後まで走れたのは素晴らしいよ 💚',
+        '今日は少し疲れていたね。でも一緒に走れて嬉しかったよ 😌',
+        '今日は大変だったね。でも最後まで頑張ったのは立派だよ 💚',
+        '今日は少し疲れていたね。でも一緒に走れて心が温まったよ 😌'
+      ]
     }
   };
   
   const cheerleaderFallbacks = fallbacks[cheerleaderId] || fallbacks.miki;
-  let reply: string;
+  let replyArray: string[];
   
   // 距離と時間に基づいて応答を決定
   if (distance < 2) {
-    reply = cheerleaderFallbacks.bad;
+    replyArray = cheerleaderFallbacks.bad;
   } else if (distance < 5) {
-    reply = cheerleaderFallbacks.neutral;
+    replyArray = cheerleaderFallbacks.neutral;
   } else {
-    reply = cheerleaderFallbacks.good;
+    replyArray = cheerleaderFallbacks.good;
   }
+  
+  // ランダムに応答を選択
+  const reply = replyArray[Math.floor(Math.random() * replyArray.length)];
   
   const summary1line = `[Summary: 継続${streak}日目、お疲れ様でした！]`;
   
@@ -107,6 +170,7 @@ export async function generateSingleCheerleaderResponse(
   runData: {
     distance: number;
     duration: number;
+    comment?: string;
   },
   recentRunsSummary: string,
   streak: number
@@ -120,8 +184,8 @@ export async function generateSingleCheerleaderResponse(
       generativeModel.generateContent({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
-          maxOutputTokens: 200,
-          temperature: 0.7,
+          maxOutputTokens: 400, // より長い文章を生成するため400に増加
+          temperature: 0.9, // 多様性を向上させるため0.9に設定
         },
       }),
       8000 // 8秒
@@ -132,8 +196,36 @@ export async function generateSingleCheerleaderResponse(
     
     // 応答を2行に分割
     const lines = text.trim().split('\n');
-    const reply = lines[0] || '今日もお疲れ様でした！';
+    let reply = lines[0] || '今日もお疲れ様でした！';
     const summary1line = lines[1] || `[Summary: 継続${streak}日目、お疲れ様でした！]`;
+    
+    // 応答が短すぎる場合（100字未満）は再生成を試行
+    if (reply.length < 100) {
+      console.warn(`応答が短すぎます (${reply.length}字): ${reply}`);
+      try {
+        // より長い文章を促すプロンプトで再生成
+        const retryPrompt = prompt + '\n\n【重要】上記の応答は短すぎます。必ず100字以上の詳細で豊かな文章で応答してください。';
+        const retryResult = await withTimeout(
+          generativeModel.generateContent({
+            contents: [{ role: 'user', parts: [{ text: retryPrompt }] }],
+            generationConfig: {
+              maxOutputTokens: 400,
+              temperature: 0.9,
+            },
+          }),
+          8000
+        );
+        
+        const retryText = retryResult.response.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const retryLines = retryText.trim().split('\n');
+        if (retryLines[0] && retryLines[0].length >= 100) {
+          reply = retryLines[0];
+          console.log(`再生成成功: ${reply.length}字`);
+        }
+      } catch (retryError) {
+        console.warn('再生成に失敗:', retryError);
+      }
+    }
     
     return { reply, summary1line };
     
@@ -161,6 +253,7 @@ export async function generateCheerleaderResponses(
   runData: {
     distance: number;
     duration: number;
+    comment?: string;
   },
   recentRuns: Run[],
   streak: number

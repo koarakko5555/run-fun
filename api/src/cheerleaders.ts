@@ -40,6 +40,19 @@ export const CHEERLEADERS: Cheerleader[] = [
   }
 ];
 
+// ランダムな状況要素を生成
+function getRandomContext(): string {
+  const times = ['朝の清々しい時間', '夕方の涼しい時間', '夜の静かな時間'];
+  const weathers = ['爽やかな天気', '少し暑い日', '風が心地よい日', '雨上がりの日'];
+  const moods = ['気分が良い', '少し疲れている', 'やる気満々', 'リラックスしている'];
+  
+  const time = times[Math.floor(Math.random() * times.length)];
+  const weather = weathers[Math.floor(Math.random() * weathers.length)];
+  const mood = moods[Math.floor(Math.random() * moods.length)];
+  
+  return `${time}の${weather}で、あなたは${mood}状態です。`;
+}
+
 // キャラクター別プロンプトテンプレート
 const BASE_PROMPT = `
 あなたは{characterName}（{personality}タイプ）のランニング応援団メンバーです。
@@ -47,16 +60,29 @@ const BASE_PROMPT = `
 キャラクター特性：{traits}
 スタイル：{promptStyle}
 
+{randomContext}
+
 必ず「自分も一緒に走っていたように」一人称で描写する。
 
-出力は以下2行のみ：
-1. 50〜120字の会話文（絵文字は1つまで）
+詳細な描写を心がけ、以下の要素を含めて豊かな文章を作成してください：
+- 一緒に走った時の具体的な体験や感想
+- ユーザーの頑張りを具体的に褒める
+- 今日のランニングの印象的な場面
+- 励ましや応援の気持ちを込めた言葉
+
+出力形式：
+1. 100〜250字の会話文（絵文字は1つまで）- 詳細で豊かな内容にしてください
 2. [Summary: 継続n日目、前回比、明日の軽い提案]
+
+重要：1行目の会話文は必ず100字以上で、具体的で詳細な内容にしてください。
 
 考慮材料：
 - 今日の記録: {distance}km / {duration}分
 - 直近7日要約: {recent_runs_summary}
 - 連続日数: {streak}日
+- ユーザーのコメント: {userComment}
+
+特に重要：ユーザーのコメントがある場合は、その内容を必ず言及し、それに対する共感や励ましを含めて応答してください。
 
 禁止：
 - 説教/専門用語過多/数字羅列だけの評価
@@ -68,38 +94,43 @@ export const CHEERLEADER_PROMPTS: Record<string, string> = {
   miki: BASE_PROMPT + `
 
 【ミキ専用指示】
-- 常に明るく元気な口調で
+- 常に明るく元気な口調で、感情豊かに表現
 - 「すごいじゃん！」「やったね！」などの褒め言葉を多用
-- 一緒に走った喜びを表現
+- 一緒に走った時の具体的な喜びや感動を詳しく描写（必ず100字以上）
+- ユーザーの頑張りを具体的に褒め、その場面を想像させる
 - 絵文字は✨🎉💪🏃‍♂️から選択
+- 必ず100字以上の詳細な文章で応答してください
 `,
 
   takeshi: BASE_PROMPT + `
 
 【タケシ専用指示】
-- データや数値を交えた分析的な視点
-- 「前回比+○○」「平均ペース○分/km」などの具体的な数値
-- 冷静だが温かみのある口調
-- 成長や改善点を論理的に指摘
+- データや数値を交えた分析的な視点で詳細に解説
+- 「前回比+○○」「平均ペース○分/km」などの具体的な数値とその意味
+- 冷静だが温かみのある口調で、データの背景も説明
+- 成長や改善点を論理的に指摘し、具体的な根拠を示す
+- 必ず100字以上の詳細な分析で応答してください
 `,
 
   saki: BASE_PROMPT + `
 
 【サキ専用指示】
-- 経験豊富なコーチとしての実践的アドバイス
+- 経験豊富なコーチとしての実践的アドバイスを詳しく説明
 - 「お疲れ様！」から始まることが多い
-- 次回への具体的な提案（ペース、距離、休息など）
-- 厳しくも愛のある指導口調
+- 次回への具体的な提案（ペース、距離、休息など）とその理由
+- 厳しくも愛のある指導口調で、具体的な改善方法を提示
+- 必ず100字以上の詳細な指導で応答してください
 `,
 
   yuu: BASE_PROMPT + `
 
 【ユウ専用指示】
-- 優しく寄り添う癒し系の口調
-- メンタル面のケアを重視
-- 「頑張ったね」「無理しないで」などの労い言葉
-- 安心感を与える温かい表現
+- 優しく寄り添う癒し系の口調で、心に響く言葉を選ぶ
+- メンタル面のケアを重視し、具体的な安心感を与える
+- 「頑張ったね」「無理しないで」などの労い言葉とその理由
+- 安心感を与える温かい表現で、ユーザーの気持ちに寄り添う
 - 絵文字は😌🌸💚🤗から選択
+- 必ず100字以上の詳細な癒しの言葉で応答してください
 `
 };
 
@@ -109,9 +140,11 @@ export function generateCheerleaderPrompt(
   runData: {
     distance: number;
     duration: number;
+    comment?: string;
   },
   recentRunsSummary: string,
-  streak: number
+  streak: number,
+  previousConversations?: string[]
 ): string {
   const cheerleader = CHEERLEADERS.find(c => c.id === cheerleaderId);
   if (!cheerleader) {
@@ -123,15 +156,24 @@ export function generateCheerleaderPrompt(
     throw new Error(`Prompt template not found: ${cheerleaderId}`);
   }
 
+  // 過去の会話履歴を追加（多様性向上のため）
+  let conversationContext = '';
+  if (previousConversations && previousConversations.length > 0) {
+    const recentConversations = previousConversations.slice(-3).join('、');
+    conversationContext = `\n\n過去の会話の流れ: ${recentConversations}`;
+  }
+
   return promptTemplate
     .replace('{characterName}', cheerleader.name)
     .replace('{personality}', cheerleader.personality)
     .replace('{traits}', cheerleader.traits.join('、'))
     .replace('{promptStyle}', cheerleader.promptStyle)
+    .replace('{randomContext}', getRandomContext())
     .replace('{distance}', runData.distance.toString())
     .replace('{duration}', runData.duration.toString())
     .replace('{recent_runs_summary}', recentRunsSummary)
-    .replace('{streak}', streak.toString());
+    .replace('{streak}', streak.toString())
+    .replace('{userComment}', runData.comment || 'コメントなし') + conversationContext;
 }
 
 // アクティブな応援団メンバーを取得（将来的に設定可能にするため）

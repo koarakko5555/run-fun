@@ -1,11 +1,12 @@
 // API クライアント
 import { getIdToken, getCurrentUser } from './auth';
 
-const API_BASE_URL = "http://localhost:3002";
+const API_BASE_URL = "https://runner-api-hbqqpv7lwq-an.a.run.app";
 
 export interface RunRequest {
   distance: number;
   duration: number;
+  comment?: string; // ユーザーの一言コメント（オプション）
 }
 
 // 応援団キャラクター応答

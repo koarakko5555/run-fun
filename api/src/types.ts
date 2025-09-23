@@ -17,6 +17,7 @@ export interface Run {
   distance: number; // km
   duration: number; // minutes
   paceCalc: number; // min/km
+  comment?: string; // ユーザーの一言コメント（オプション）
   createdAt: Date;
   updatedAt: Date;
 }
@@ -60,6 +61,7 @@ export interface CheerleaderResponse {
 export interface RunRequest {
   distance: number;
   duration: number;
+  comment?: string; // ユーザーの一言コメント（オプション）
 }
 
 export interface RunResponse {

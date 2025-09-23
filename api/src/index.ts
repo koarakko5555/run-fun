@@ -3,7 +3,6 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import multer from 'multer';
 import { RunRequest, RunResponse, FeedResponse, GoalRequest, GoalResponse, CheerleaderManagementResponse } from './types';
-import { generateSingleCheerleaderResponse, createRecentRunsSummary } from './ai';
 import { uploadCheerleaderImage, deleteCheerleaderImage, checkStorageBucket } from './storage';
 
 // 環境変数の読み込み
@@ -15,7 +14,7 @@ console.log(`🌍 Environment: ${isProduction ? 'Production' : 'Development (Loc
 
 // 条件分岐でデータベースサービスをインポート
 let userService: any, runService: any, conversationService: any, goalService: any, cheerleaderService: any;
-let generateCheerleaderResponses: any, generateNextSuggestion: any;
+let generateCheerleaderResponses: any, generateNextSuggestion: any, generateSingleCheerleaderResponse: any, createRecentRunsSummary: any;
 
 if (isProduction) {
   try {
@@ -25,8 +24,11 @@ if (isProduction) {
     runService = dbModule.runService;
     conversationService = dbModule.conversationService;
     goalService = dbModule.goalService;
+    cheerleaderService = dbModule.cheerleaderService;
     generateCheerleaderResponses = aiModule.generateCheerleaderResponses;
     generateNextSuggestion = aiModule.generateNextSuggestion;
+    generateSingleCheerleaderResponse = aiModule.generateSingleCheerleaderResponse;
+    createRecentRunsSummary = aiModule.createRecentRunsSummary;
     console.log('✅ Production database modules loaded');
   } catch (error) {
     console.error('❌ Failed to load production modules:', error);
@@ -243,7 +245,7 @@ app.get('/api/test-firestore', async (req, res) => {
 // POST /api/run - ランニング記録とAI応答
 app.post('/api/run', async (req, res) => {
   try {
-    const { distance, duration }: RunRequest = req.body;
+    const { distance, duration, comment }: RunRequest = req.body;
     
     // バリデーション
     if (!distance || !duration) {
@@ -270,7 +272,7 @@ app.post('/api/run', async (req, res) => {
     const user = await userService.createOrGetUser(userId, displayName);
     
     // ランニング記録保存
-    const run = await runService.createRun(userId, { distance, duration });
+    const run = await runService.createRun(userId, { distance, duration, comment });
     
     // 最近のランニング記録取得
     const recentRuns = await runService.getRecentRuns(userId, 7);
@@ -305,7 +307,7 @@ app.post('/api/run', async (req, res) => {
         try {
           const { reply, summary1line } = await generateSingleCheerleaderResponse(
             userCheerleader.cheerleaderId,
-            { distance, duration },
+            { distance, duration, comment },
             createRecentRunsSummary(recentRuns),
             streak
           );
@@ -357,7 +359,7 @@ app.post('/api/run', async (req, res) => {
     }
     
     // 会話保存（ユーザーメッセージを最初に保存して表示順序を正しくする）
-    const userMessage = `${distance}km走りました！${duration}分です`;
+    const userMessage = `${distance}km走りました！${duration}分です${comment ? `\n「${comment}」` : ''}`;
     
     // ユーザーメッセージを最初に保存（表示順序で先頭に来るように）
     await conversationService.createConversation(
@@ -370,13 +372,19 @@ app.post('/api/run', async (req, res) => {
     
     // 応援団の4人分のメッセージを後に保存（表示順序のため）
     for (const cheerleader of cheerleaders) {
+      // undefinedフィールドをクリーンアップ
+      const cleanCheerleader = {
+        ...cheerleader,
+        imageUrl: cheerleader.imageUrl || null // undefinedをnullに変換
+      };
+      
       await conversationService.createConversation(
         userId,
         run.id,
         '', // 応援団メッセージなのでユーザーメッセージは空
         cheerleader.reply,
         cheerleader.summary1line,
-        cheerleader // 応援団情報を追加
+        cleanCheerleader // クリーンアップされた応援団情報を追加
       );
     }
     

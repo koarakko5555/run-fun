@@ -97,6 +97,7 @@ export const runService = {
   async createRun(userId: string, runData: {
     distance: number;
     duration: number;
+    comment?: string;
   }): Promise<Run> {
     return withFirestoreErrorHandling(async () => {
       const paceCalc = runData.duration / runData.distance; // min/km
@@ -107,6 +108,7 @@ export const runService = {
         distance: runData.distance,
         duration: runData.duration,
         paceCalc,
+        comment: runData.comment,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -192,9 +194,25 @@ export const conversationService = {
     runId: string,
     userMsg: string,
     aiReply: string,
-    summary1line: string
+    summary1line: string,
+    cheerleader?: any // 応援団情報（オプション）
   ): Promise<Conversation> {
     return withFirestoreErrorHandling(async () => {
+      // undefinedフィールドをクリーンアップする関数
+      const cleanObject = (obj: any): any => {
+        if (obj === null || obj === undefined) return obj;
+        if (typeof obj !== 'object') return obj;
+        if (Array.isArray(obj)) return obj.map(cleanObject);
+        
+        const cleaned: any = {};
+        for (const [key, value] of Object.entries(obj)) {
+          if (value !== undefined) {
+            cleaned[key] = cleanObject(value);
+          }
+        }
+        return cleaned;
+      };
+
       const newConversation: Omit<Conversation, 'id'> = {
         userId,
         runId,
@@ -203,6 +221,7 @@ export const conversationService = {
         summary1line,
         createdAt: new Date(),
         updatedAt: new Date(),
+        ...(cheerleader && { cheerleader: cleanObject(cheerleader) }), // 応援団情報を追加（undefinedフィールドをクリーンアップ）
       };
       
       const conversationRef = await db.collection(CONVERSATIONS_COLLECTION).add(newConversation);
@@ -230,5 +249,209 @@ export const conversationService = {
         };
       }) as Conversation[];
     }, 'getRecentConversations');
+  },
+};
+
+// 応援団サービス（本番環境用）
+export const cheerleaderService = {
+  // デフォルト応援団の初期化
+  async initializeDefaultCheerleaders(userId: string): Promise<void> {
+    return withFirestoreErrorHandling(async () => {
+      // 既存の応援団をチェック
+      const existingSnapshot = await db
+        .collection('userCheerleaders')
+        .where('userId', '==', userId)
+        .get();
+      
+      if (!existingSnapshot.empty) {
+        return; // 既に初期化済み
+      }
+
+      const defaultCheerleaders = [
+        {
+          cheerleaderId: 'yuu',
+          name: 'ユウ',
+          personality: 'healer',
+          color: '#7ED321',
+          avatar: '😌',
+          traits: ['優しい', '共感的', '癒し', 'メンタルケア'],
+          promptStyle: '優しく寄り添い、メンタル面をケア。頑張りを認めて安心感を与える'
+        },
+        {
+          cheerleaderId: 'saki',
+          name: 'サキ',
+          personality: 'coach',
+          color: '#F5A623',
+          avatar: '💪',
+          traits: ['実践的', '経験豊富', '的確', '厳しく優しい'],
+          promptStyle: '実践的なアドバイスと次回への提案。厳しくも愛のあるコーチング'
+        },
+        {
+          cheerleaderId: 'takeshi',
+          name: 'タケシ',
+          personality: 'analyst',
+          color: '#4A90E2',
+          avatar: '🧠',
+          traits: ['論理的', '分析好き', '冷静', 'データ重視'],
+          promptStyle: 'データや数値を交えて冷静に分析。成長や改善点を具体的に指摘'
+        },
+        {
+          cheerleaderId: 'miki',
+          name: 'ミキ',
+          personality: 'cheerleader',
+          color: '#FF6B9D',
+          avatar: '📣',
+          traits: ['明るい', '元気', '褒め上手', '前向き'],
+          promptStyle: '明るく元気に、とにかく褒めて応援する。絵文字は✨🎉💪などを使用'
+        }
+      ];
+
+      const batch = db.batch();
+      
+      defaultCheerleaders.forEach((defaultCheerleader, index) => {
+        const newCheerleaderRef = db.collection('userCheerleaders').doc();
+        const newCheerleader = {
+          userId,
+          cheerleaderId: defaultCheerleader.cheerleaderId,
+          name: defaultCheerleader.name,
+          personality: defaultCheerleader.personality,
+          color: defaultCheerleader.color,
+          avatar: defaultCheerleader.avatar,
+          traits: defaultCheerleader.traits,
+          promptStyle: defaultCheerleader.promptStyle,
+          isActive: true,
+          isCustom: false,
+          order: index,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        
+        batch.set(newCheerleaderRef, newCheerleader);
+      });
+
+      await batch.commit();
+    }, 'initializeDefaultCheerleaders');
+  },
+
+  // ユーザーの応援団一覧取得
+  async getUserCheerleaders(userId: string): Promise<any[]> {
+    return withFirestoreErrorHandling(async () => {
+      const snapshot = await db
+        .collection('userCheerleaders')
+        .where('userId', '==', userId)
+        .get();
+      
+      return snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+    }, 'getUserCheerleaders');
+  },
+
+  // ユーザーのアクティブな応援団取得
+  async getUserActiveCheerleaders(userId: string): Promise<any[]> {
+    return withFirestoreErrorHandling(async () => {
+      const snapshot = await db
+        .collection('userCheerleaders')
+        .where('userId', '==', userId)
+        .where('isActive', '==', true)
+        .get();
+      
+      return snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+    }, 'getUserActiveCheerleaders');
+  },
+
+  // 応援団作成
+  async createCheerleader(userId: string, cheerleaderData: any): Promise<any> {
+    return withFirestoreErrorHandling(async () => {
+      const newCheerleader = {
+        userId,
+        ...cheerleaderData,
+        isActive: true,
+        isCustom: true,
+        order: 999, // カスタム応援団は最後に配置
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      
+      const docRef = await db.collection('userCheerleaders').add(newCheerleader);
+      return { id: docRef.id, ...newCheerleader };
+    }, 'createCheerleader');
+  },
+
+  // 応援団更新
+  async updateCheerleader(id: string, updates: any): Promise<any> {
+    return withFirestoreErrorHandling(async () => {
+      const docRef = db.collection('userCheerleaders').doc(id);
+      const updateData = {
+        ...updates,
+        updatedAt: new Date(),
+      };
+      
+      await docRef.update(updateData);
+      const updatedDoc = await docRef.get();
+      return { id: updatedDoc.id, ...updatedDoc.data() };
+    }, 'updateCheerleader');
+  },
+
+  // 応援団削除
+  async deleteCheerleader(id: string): Promise<boolean> {
+    return withFirestoreErrorHandling(async () => {
+      await db.collection('userCheerleaders').doc(id).delete();
+      return true;
+    }, 'deleteCheerleader');
+  },
+
+  // 応援団取得（ID指定）
+  async getCheerleaderById(id: string): Promise<any> {
+    return withFirestoreErrorHandling(async () => {
+      const doc = await db.collection('userCheerleaders').doc(id).get();
+      if (!doc.exists) {
+        return null;
+      }
+      return { id: doc.id, ...doc.data() };
+    }, 'getCheerleaderById');
+  },
+
+  // 応援団の表示/非表示切り替え
+  async toggleCheerleaderActive(id: string): Promise<any> {
+    return withFirestoreErrorHandling(async () => {
+      const docRef = db.collection('userCheerleaders').doc(id);
+      const doc = await docRef.get();
+      
+      if (!doc.exists) {
+        return null;
+      }
+      
+      const currentData = doc.data();
+      const newActiveState = !currentData?.isActive;
+      
+      await docRef.update({
+        isActive: newActiveState,
+        updatedAt: new Date(),
+      });
+      
+      return { id: doc.id, ...currentData, isActive: newActiveState };
+    }, 'toggleCheerleaderActive');
+  },
+
+  // 応援団の順序更新
+  async updateCheerleaderOrder(userId: string, cheerleaderIds: string[]): Promise<void> {
+    return withFirestoreErrorHandling(async () => {
+      const batch = db.batch();
+      
+      cheerleaderIds.forEach((id, index) => {
+        const docRef = db.collection('userCheerleaders').doc(id);
+        batch.update(docRef, {
+          order: index,
+          updatedAt: new Date(),
+        });
+      });
+      
+      await batch.commit();
+    }, 'updateCheerleaderOrder');
   },
 };
