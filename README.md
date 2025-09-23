@@ -1,6 +1,5 @@
-# 🏃‍♂️ イマジナリーフレンズと一緒に走ろう
+# 🏃‍♂️ らんらんるんるん 一緒に走ろう
 
-AIランニング相棒アプリ - あなたのランニングを励まし、共に走る体験を提供します。
 
 ## 📋 プロジェクト概要
 
@@ -10,15 +9,18 @@ AIランニング相棒アプリ - あなたのランニングを励まし、共
 - 継続のための適切なアドバイスが得られない
 
 ### ソリューション
-- **AI相棒**があなたのランニング記録に共感し、一緒に走ったような体験を提供
+- **AI応援団**があなたのランニング記録に共感し、一緒に走ったような体験を提供
 - **個別化された励まし**と継続のための提案
 - **連続記録バッジ**でモチベーション向上
 
-### 特徴
-- 🎯 **共走体験**: AIが「一緒に走っていた」ように描写
-- 🔥 **連続バッジ**: 継続日数を視覚的に表示
-- 📊 **履歴管理**: 過去7日間の記録とサマリ
-- 💬 **自然な会話**: フレンドリーで前向きな相棒
+### 🎭 主要機能
+- **4人の応援団**: ミキ（応援団）、タケシ（アナリスト）、サキ（コーチ）、ユウ（ヒーラー）
+- **カスタム応援団**: 最大6人まで応援団を追加・編集・削除
+- **画像アップロード**: 応援団のアイコン画像設定（Firebase Storage対応）
+- **リアルタイムチャット**: 応援団との自然な会話体験
+- **目標設定**: 個人目標の設定・管理・達成マーク
+- **連続記録**: 継続日数の計算と表示
+- **履歴管理**: 過去7日間の記録とサマリ
 
 ## 🏗️ システムアーキテクチャ
 
@@ -28,8 +30,10 @@ AIランニング相棒アプリ - あなたのランニングを励まし、共
 │   (Frontend)    │◄──►│   (Express)     │◄──►│                 │
 │                 │    │                 │    │ • Firestore     │
 │ • チャットUI     │    │ • /api/run      │    │ • Vertex AI     │
-│ • 履歴表示       │    │ • /api/feed     │    │ • Cloud Run     │
-│ • 入力フォーム   │    │ • /healthz      │    │ • Cloud Logging │
+│ • 応援団管理     │    │ • /api/feed     │    │ • Firebase Auth │
+│ • 目標設定       │    │ • /api/goal     │    │ • Firebase Storage│
+│ • 画像アップロード│    │ • /api/cheerleaders│ │ • Cloud Run     │
+│ • 認証システム   │    │ • /healthz      │    │ • Cloud Logging │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
 ```
 
@@ -44,7 +48,7 @@ AIランニング相棒アプリ - あなたのランニングを励まし、共
 ```bash
 export GCP_PROJECT_ID=your-project-id
 export FIREBASE_API_KEY=your-api-key
-export GEMINI_MODEL=gemini-2.0
+export GEMINI_MODEL=gemini-1.5-flash
 export API_BASE_URL=https://runner-api-xxxxx.a.run.app
 ```
 
@@ -56,7 +60,7 @@ gcloud run deploy runner-api \
   --image gcr.io/$GCP_PROJECT_ID/runner-api \
   --region=asia-northeast1 \
   --allow-unauthenticated \
-  --set-env-vars "PROJECT_ID=$GCP_PROJECT_ID,GEMINI_MODEL=gemini-2.0"
+  --set-env-vars "PROJECT_ID=$GCP_PROJECT_ID,GEMINI_MODEL=gemini-1.5-flash"
 ```
 
 ### 3. Web デプロイ
@@ -83,16 +87,18 @@ npm install @google-cloud/firestore @google-cloud/vertexai firebase
 ```bash
 mkdir api && cd api
 npm init -y
-npm install express @google-cloud/firestore @google-cloud/vertexai cors dotenv
-npm install -D @types/express @types/cors typescript ts-node nodemon
+npm install express @google-cloud/firestore @google-cloud/vertexai @google-cloud/storage cors dotenv multer sharp
+npm install -D @types/express @types/cors @types/multer @types/sharp typescript ts-node nodemon
 ```
 
 ## 📊 データモデル
 
 ### Firestore Collections
 - `users`: `{ displayName, persona, streak, lastRunAt }`
-- `runs`: `{ userId, date, distance, duration, mood, paceCalc }`
-- `conversations`: `{ userId, runId, userMsg, aiReply, summary1line, createdAt }`
+- `runs`: `{ userId, date, distance, duration, comment, paceCalc }`
+- `conversations`: `{ userId, runId, userMsg, aiReply, summary1line, cheerleader, createdAt }`
+- `goals`: `{ userId, title, description, deadline, isActive, isCompleted }`
+- `userCheerleaders`: `{ userId, cheerleaderId, name, personality, color, avatar, imageUrl, traits, promptStyle, isActive, isCustom, order }`
 
 ## 🎯 マイルストーン
 
@@ -104,18 +110,33 @@ npm install -D @types/express @types/cors typescript ts-node nodemon
 - **M6**: デモ動画収録（9/22）
 - **M7**: Zenn記事最終化 & 提出（9/24）
 
-## ✅ M2実装完了（会話一往復）
+## ✅ 実装完了機能
 
-### 実装内容
-- **データモデル**: Firestore Collections定義（users, runs, conversations）
+### 🎭 応援団システム
+- **4人のデフォルト応援団**: ミキ（応援団）、タケシ（アナリスト）、サキ（コーチ）、ユウ（ヒーラー）
+- **カスタム応援団**: 最大6人まで追加・編集・削除可能
+- **画像アップロード**: Firebase Storage対応のアイコン画像設定
+- **表示制御**: 応援団の表示/非表示切り替えと順序変更
+
+### 🎯 目標管理システム
+- **目標設定**: タイトル、詳細説明、期限の設定
+- **目標達成**: 達成マーク機能
+- **AIフィードバック**: 目標に基づいた励ましメッセージ
+
+### 🔧 技術実装
+- **認証システム**: Firebase Auth（メール/パスワード）
+- **データベース**: Firestore（本番）/ ローカル（開発）
+- **AI統合**: Vertex AI Gemini 1.5 Flash
+- **画像処理**: Sharp による自動圧縮
 - **API エンドポイント**: 
-  - `POST /api/run` - ランニング記録とAI応答
+  - `POST /api/run` - ランニング記録と応援団応答
   - `GET /api/feed` - 最近の記録と会話取得
+  - `GET/POST /api/goal` - 目標の取得・設定
+  - `GET/POST/PUT/DELETE /api/cheerleaders` - 応援団管理
+  - `POST /api/cheerleaders/upload-image` - 画像アップロード
   - `GET /healthz` - ヘルスチェック
-- **AI統合**: Vertex AI Gemini 2.0 を使用した自然な応答生成
-- **フロントエンド**: ランニング記録入力フォームとAI応答表示
 
-### テスト方法
+### 🚀 テスト方法
 ```bash
 # API起動
 cd api
@@ -126,7 +147,11 @@ cd runner-app
 npm run dev
 ```
 
-ブラウザで `http://localhost:3000` にアクセスし、ランニング記録を入力してAI相棒の応答をテストできます。
+ブラウザで `http://localhost:3000` にアクセスし、以下の機能をテストできます：
+- ランニング記録の入力と応援団からの励ましメッセージ
+- 応援団の管理（追加・編集・削除・画像アップロード）
+- 目標の設定と達成マーク
+- 認証システム（ログイン・サインアップ）
 
 ## 📝 ライセンス
 
