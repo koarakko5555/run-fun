@@ -1,25 +1,84 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { userService, runService, conversationService } from './database';
-import { generateAIResponse, generateNextSuggestion } from './ai';
 import { RunRequest, RunResponse, FeedResponse } from './types';
 
 // 環境変数の読み込み
 dotenv.config();
 
-const app = express();
-const PORT = process.env.PORT || 3001;
+// 環境判定
+const isProduction = process.env.NODE_ENV === 'production' && process.env.GCP_PROJECT_ID;
+console.log(`🌍 Environment: ${isProduction ? 'Production' : 'Development (Local DB)'}`);
 
-// ミドルウェア
-app.use(cors());
+// 条件分岐でデータベースサービスをインポート
+let userService: any, runService: any, conversationService: any;
+let generateAIResponse: any, generateNextSuggestion: any;
+
+if (isProduction) {
+  try {
+    const dbModule = require('./database');
+    const aiModule = require('./ai');
+    userService = dbModule.userService;
+    runService = dbModule.runService;
+    conversationService = dbModule.conversationService;
+    generateAIResponse = aiModule.generateAIResponse;
+    generateNextSuggestion = aiModule.generateNextSuggestion;
+    console.log('✅ Production database modules loaded');
+  } catch (error) {
+    console.error('❌ Failed to load production modules:', error);
+    process.exit(1);
+  }
+} else {
+  try {
+    const localDbModule = require('./database-local');
+    userService = localDbModule.userService;
+    runService = localDbModule.runService;
+    conversationService = localDbModule.conversationService;
+    console.log('✅ Local database modules loaded');
+    
+    // AI機能のフォールバック（ローカル開発用）
+    generateAIResponse = async (runData: any, recentRuns: any, streak: number) => {
+      const encouragements = [
+        '素晴らしい走りだったね！今日も一緒に走れて楽しかった',
+        'いいペースで走れたね！とても安定していたよ',
+        '今日の調子はどうだった？一緒に走れて嬉しいよ',
+        'お疲れ様！今日もよく頑張ったね'
+      ];
+      
+      const randomEncouragement = encouragements[Math.floor(Math.random() * encouragements.length)];
+      
+      return {
+        reply: `${randomEncouragement}🏃‍♂️ ${runData.distance}kmを${runData.duration}分で走ったね！`,
+        summary1line: `継続${streak + 1}日目、前回比+${(runData.distance - 5).toFixed(1)}km、明日は${Math.round(runData.duration * 0.8)}分ゆるジョグがおすすめ`
+      };
+    };
+    
+    generateNextSuggestion = (runData: any, streak: number) => 
+      `明日は${Math.round(runData.duration * 0.8)}分のゆるジョグで体を整えよう！`;
+      
+  } catch (error) {
+    console.error('❌ Failed to load local modules:', error);
+    process.exit(1);
+  }
+}
+
+const app = express();
+const PORT = process.env.PORT || 3002;
+
+// ミドルウェア（CORS設定を修正）
+app.use(cors({
+  origin: true, // 開発環境では全許可
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-user-id', 'x-display-name']
+}));
 app.use(express.json());
 
-// レート制限対策ミドルウェア（テスト用に緩和）
+// レート制限対策ミドルウェア（開発環境では緩和）
 let requestCount = 0;
 let lastReset = Date.now();
 const RATE_LIMIT_WINDOW = 60000; // 1分
-const RATE_LIMIT_MAX = 1000; // 最大1000リクエスト/分（テスト用に増加）
+const RATE_LIMIT_MAX = isProduction ? 100 : 1000; // 開発環境では制限を緩和
 
 app.use((req, res, next) => {
   const now = Date.now();
@@ -52,7 +111,7 @@ app.use((req, res, next) => {
 app.get('/healthz', (req, res) => {
   res.status(200).json({
     status: 'ok',
-    message: 'API is running',
+    message: `API is running (${isProduction ? 'Production' : 'Development'})`,
     timestamp: new Date().toISOString()
   });
 });
@@ -62,14 +121,22 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'healthy',
     service: 'runner-api',
-    version: '1.0.0'
+    version: '1.0.0',
+    environment: isProduction ? 'production' : 'development'
   });
 });
 
-// Firestore接続テストエンドポイント
+// Firestore接続テストエンドポイント（本番環境のみ）
 app.get('/api/test-firestore', async (req, res) => {
+  if (!isProduction) {
+    return res.json({
+      status: 'skipped',
+      message: 'Firestore test is only available in production environment',
+      environment: 'development'
+    });
+  }
+
   try {
-    const { userService } = await import('./database');
     const testUser = await userService.createOrGetUser('test-user', 'テストユーザー');
     res.json({
       status: 'success',
@@ -130,12 +197,22 @@ app.post('/api/run', async (req, res) => {
     // 連続日数計算
     const streak = await runService.calculateStreak(userId);
     
-    // AI応答生成
-    const { reply, summary1line } = await generateAIResponse(
-      { distance, duration, mood },
-      recentRuns,
-      streak
-    );
+    // AI応答生成（エラーハンドリング強化）
+    let reply, summary1line;
+    try {
+      const aiResponse = await generateAIResponse(
+        { distance, duration, mood },
+        recentRuns,
+        streak
+      );
+      reply = aiResponse.reply;
+      summary1line = aiResponse.summary1line;
+    } catch (aiError) {
+      console.warn('AI応答生成でエラーが発生しました、フォールバックを使用:', aiError);
+      // フォールバック応答
+      reply = `素晴らしい！${distance}kmを${duration}分で走ったね！今日も一緒に走れて楽しかった🏃‍♂️`;
+      summary1line = `継続${streak + 1}日目、前回比+${(distance - 5).toFixed(1)}km、明日は${Math.round(duration * 0.8)}分ゆるジョグがおすすめ`;
+    }
     
     // 会話保存
     await conversationService.createConversation(
@@ -257,6 +334,7 @@ app.use((req, res) => {
 app.listen(PORT, () => {
   console.log(`🚀 API server running on port ${PORT}`);
   console.log(`📍 Health check: http://localhost:${PORT}/healthz`);
+  console.log(`🌍 Environment: ${isProduction ? 'Production' : 'Development'}`);
 });
 
 export default app;

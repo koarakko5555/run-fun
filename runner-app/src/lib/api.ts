@@ -1,7 +1,7 @@
 // API クライアント
 import { getIdToken } from './auth';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'https://runner-api-v2-804900870445.asia-northeast1.run.app';
+const API_BASE_URL = "http://localhost:3002";
 
 export interface RunRequest {
   distance: number;
