@@ -128,10 +128,16 @@ export const runService = {
         .limit(limit)
         .get();
       
-      return runsSnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as Run[];
+      return runsSnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          date: data.date?.toDate ? data.date.toDate() : new Date(data.date),
+          createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : new Date(data.createdAt),
+          updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : new Date(data.updatedAt)
+        };
+      }) as Run[];
     }, 'getRecentRuns');
   },
 
@@ -146,10 +152,16 @@ export const runService = {
       
       if (runsSnapshot.empty) return 0;
       
-      const runs = runsSnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as Run[];
+      const runs = runsSnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          date: data.date?.toDate ? data.date.toDate() : new Date(data.date),
+          createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : new Date(data.createdAt),
+          updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : new Date(data.updatedAt)
+        };
+      }) as Run[];
       
       let streak = 0;
       let currentDate = new Date();
@@ -210,10 +222,15 @@ export const conversationService = {
         .limit(limit)
         .get();
       
-      return conversationsSnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as Conversation[];
+      return conversationsSnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : new Date(data.createdAt),
+          updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : new Date(data.updatedAt)
+        };
+      }) as Conversation[];
     }, 'getRecentConversations');
   },
 };

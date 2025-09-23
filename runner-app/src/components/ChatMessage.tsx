@@ -5,7 +5,7 @@ import React from 'react';
 interface ChatMessageProps {
   message: string;
   isUser: boolean;
-  timestamp?: Date;
+  timestamp?: Date | string;
   summary?: string;
 }
 
@@ -15,8 +15,9 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   timestamp, 
   summary 
 }) => {
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString('ja-JP', {
+  const formatTime = (date: Date | string) => {
+    const dateObj = date instanceof Date ? date : new Date(date);
+    return dateObj.toLocaleTimeString('ja-JP', {
       hour: '2-digit',
       minute: '2-digit'
     });

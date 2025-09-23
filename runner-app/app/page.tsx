@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { submitRun, getFeed, checkHealth, RunRequest } from '../src/lib/api';
+import { submitRun, RunRequest } from '../src/lib/api';
 import { useAuth } from '../src/contexts/AuthContext';
 import { ChatContainer } from '../src/components/ChatContainer';
 
@@ -73,24 +73,6 @@ export default function Home() {
     }
   };
 
-  const handleTestFeed = async () => {
-    try {
-      const feed = await getFeed();
-      console.log('Feed data:', feed);
-      alert(`フィードデータ取得成功！連続日数: ${feed.streak}日`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'フィード取得エラー');
-    }
-  };
-
-  const handleHealthCheck = async () => {
-    try {
-      const health = await checkHealth();
-      alert(`API正常稼働中: ${health.status}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'ヘルスチェックエラー');
-    }
-  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
@@ -224,24 +206,6 @@ export default function Home() {
               </div>
             )}
 
-            {/* デバッグ用ボタン */}
-            <div className="bg-white rounded-lg shadow-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-700 mb-4">🔧 デバッグ</h3>
-              <div className="space-y-2">
-                <button
-                  onClick={handleHealthCheck}
-                  className="w-full bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 transition-colors text-sm"
-                >
-                  API接続テスト
-                </button>
-                <button
-                  onClick={handleTestFeed}
-                  className="w-full bg-purple-500 text-white py-2 px-4 rounded-md hover:bg-purple-600 transition-colors text-sm"
-                >
-                  フィードデータ取得テスト
-                </button>
-              </div>
-            </div>
           </div>
 
           {/* 右側: チャットUI */}

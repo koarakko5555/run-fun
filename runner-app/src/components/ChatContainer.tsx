@@ -21,8 +21,8 @@ interface ConversationData {
   userMsg: string;
   aiReply: string;
   summary1line: string;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: Date | string;
+  updatedAt: Date | string;
 }
 
 export const ChatContainer: React.FC<ChatContainerProps> = ({ 
