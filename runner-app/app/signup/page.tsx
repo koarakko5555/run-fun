@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { signUp } from '../../src/lib/auth';
+import { useAuth } from '../../src/contexts/AuthContext';
 
 export default function SignupPage() {
   const [username, setUsername] = useState('');
@@ -13,6 +14,14 @@ export default function SignupPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const { user, refreshUser } = useAuth();
+
+  // 既にログインしている場合はトップページにリダイレクト
+  React.useEffect(() => {
+    if (user) {
+      router.push('/');
+    }
+  }, [user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +44,9 @@ export default function SignupPage() {
 
     try {
       await signUp(username, password, displayName);
-      router.push('/');
+      // 認証状態を更新
+      refreshUser();
+      // リダイレクトはuseEffectで自動的に行われる
     } catch (err: any) {
       console.error('Signup error:', err);
       setError(err.message || 'アカウント作成に失敗しました');

@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { signIn } from '../../src/lib/auth';
+import { useAuth } from '../../src/contexts/AuthContext';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
@@ -11,6 +12,14 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const { user, refreshUser } = useAuth();
+
+  // 既にログインしている場合はトップページにリダイレクト
+  React.useEffect(() => {
+    if (user) {
+      router.push('/');
+    }
+  }, [user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,7 +28,9 @@ export default function LoginPage() {
 
     try {
       await signIn(username, password);
-      router.push('/');
+      // 認証状態を更新
+      refreshUser();
+      // リダイレクトはuseEffectで自動的に行われる
     } catch (err: any) {
       console.error('Login error:', err);
       setError(err.message || 'ログインに失敗しました');

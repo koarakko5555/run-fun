@@ -1,12 +1,13 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { AuthUser, onAuthStateChange, logOut } from '../lib/auth';
+import { AuthUser, onAuthStateChange, logOut, getCurrentUser } from '../lib/auth';
 
 interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
   signOut: () => Promise<void>;
+  refreshUser: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -37,10 +38,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null); // 即座にUIを更新
   };
 
+  const refreshUser = () => {
+    const currentUser = getCurrentUser();
+    setUser(currentUser);
+  };
+
   const value = {
     user,
     loading,
     signOut,
+    refreshUser,
   };
 
   return (
