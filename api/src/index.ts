@@ -15,6 +15,39 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json());
 
+// レート制限対策ミドルウェア（テスト用に緩和）
+let requestCount = 0;
+let lastReset = Date.now();
+const RATE_LIMIT_WINDOW = 60000; // 1分
+const RATE_LIMIT_MAX = 1000; // 最大1000リクエスト/分（テスト用に増加）
+
+app.use((req, res, next) => {
+  const now = Date.now();
+  
+  // 1分経過したらリセット
+  if (now - lastReset > RATE_LIMIT_WINDOW) {
+    requestCount = 0;
+    lastReset = now;
+  }
+  
+  // ヘルスチェックは制限から除外
+  if (req.path === '/healthz' || req.path === '/api/health') {
+    return next();
+  }
+  
+  // レート制限チェック
+  if (requestCount >= RATE_LIMIT_MAX) {
+    return res.status(429).json({
+      error: 'Rate limit exceeded',
+      message: 'Too many requests. Please try again later.',
+      retryAfter: Math.ceil((RATE_LIMIT_WINDOW - (now - lastReset)) / 1000)
+    });
+  }
+  
+  requestCount++;
+  next();
+});
+
 // ヘルスチェックエンドポイント
 app.get('/healthz', (req, res) => {
   res.status(200).json({
@@ -133,6 +166,24 @@ app.post('/api/run', async (req, res) => {
     
   } catch (error) {
     console.error('POST /api/run error:', error);
+    
+    // エラーの種類に応じた処理
+    if (error instanceof Error) {
+      if (error.name === 'DatabaseError') {
+        res.status(503).json({
+          error: 'Database unavailable',
+          message: 'データベースに接続できません。しばらくしてから再試行してください。'
+        });
+        return;
+      } else if (error.message.includes('timeout')) {
+        res.status(504).json({
+          error: 'Request timeout',
+          message: 'リクエストがタイムアウトしました。再試行してください。'
+        });
+        return;
+      }
+    }
+    
     res.status(500).json({
       error: 'Internal server error',
       message: 'Failed to process run data'
@@ -161,6 +212,24 @@ app.get('/api/feed', async (req, res) => {
     
   } catch (error) {
     console.error('GET /api/feed error:', error);
+    
+    // エラーの種類に応じた処理
+    if (error instanceof Error) {
+      if (error.name === 'DatabaseError') {
+        res.status(503).json({
+          error: 'Database unavailable',
+          message: 'データベースに接続できません。しばらくしてから再試行してください。'
+        });
+        return;
+      } else if (error.message.includes('timeout')) {
+        res.status(504).json({
+          error: 'Request timeout',
+          message: 'リクエストがタイムアウトしました。再試行してください。'
+        });
+        return;
+      }
+    }
+    
     res.status(500).json({
       error: 'Internal server error',
       message: 'Failed to fetch feed data'

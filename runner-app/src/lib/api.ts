@@ -1,6 +1,6 @@
 // API クライアント
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_BASE_URL = 'https://runner-api-v2-804900870445.asia-northeast1.run.app';
 
 export interface RunRequest {
   distance: number;
@@ -78,7 +78,7 @@ export async function getFeed(): Promise<FeedResponse> {
 
 // ヘルスチェック
 export async function checkHealth(): Promise<{ status: string }> {
-  const response = await fetch(`${API_BASE_URL}/healthz`);
+  const response = await fetch(`${API_BASE_URL}/api/health`);
   
   if (!response.ok) {
     throw new Error('API is not healthy');

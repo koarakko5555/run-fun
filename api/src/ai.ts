@@ -49,6 +49,39 @@ function createRecentRunsSummary(runs: Run[]): string {
   return `直近${runs.length}日間: 合計${totalDistance.toFixed(1)}km、平均ペース${avgPace.toFixed(1)}分/km、気分は${dominantMood}が多め`;
 }
 
+// タイムアウト処理用のPromiseラッパー
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => 
+      setTimeout(() => reject(new Error('API_TIMEOUT')), timeoutMs)
+    )
+  ]);
+}
+
+// フォールバック応答を生成
+function generateFallbackResponse(
+  runData: { distance: number; duration: number; mood: string },
+  streak: number
+): { reply: string; summary1line: string } {
+  const { distance, duration, mood } = runData;
+  
+  // 気分に応じたフォールバック応答
+  let reply = '今日もお疲れ様でした！一緒に走れて楽しかったです 🏃‍♂️';
+  
+  if (mood === '🙁') {
+    reply = '今日は調子が悪かったみたいだけど、一緒に走れて嬉しかったよ！明日はもっと楽しく走れるよ 🏃‍♂️';
+  } else if (mood === '😐') {
+    reply = '今日も一緒に走れて良かった！少しずつでも続けることが大切だよ 🏃‍♂️';
+  } else if (mood === '🙂') {
+    reply = '今日も一緒に走れて楽しかった！いいペースで走れたね 🏃‍♂️';
+  }
+  
+  const summary1line = `[Summary: 継続${streak}日目、お疲れ様でした！]`;
+  
+  return { reply, summary1line };
+}
+
 // Gemini 2.0 を使用してAI応答を生成
 export async function generateAIResponse(
   runData: {
@@ -71,13 +104,17 @@ export async function generateAIResponse(
 
     const generativeModel = vertexAI.getGenerativeModel({ model });
     
-    const result = await generativeModel.generateContent({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        maxOutputTokens: 200,
-        temperature: 0.7,
-      },
-    });
+    // 8秒のタイムアウトを設定
+    const result = await withTimeout(
+      generativeModel.generateContent({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          maxOutputTokens: 200,
+          temperature: 0.7,
+        },
+      }),
+      8000 // 8秒
+    );
 
     const response = result.response;
     const text = response.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -92,14 +129,19 @@ export async function generateAIResponse(
   } catch (error) {
     console.error('Gemini API Error:', error);
     
-    // フォールバック応答
-    const fallbackReply = '今日もお疲れ様でした！一緒に走れて楽しかったです 🏃‍♂️';
-    const fallbackSummary = `[Summary: 継続${streak}日目、お疲れ様でした！]`;
+    // エラーの種類に応じた処理
+    if (error instanceof Error) {
+      if (error.message === 'API_TIMEOUT') {
+        console.warn('Gemini API タイムアウト - フォールバック応答を使用');
+      } else if (error.message.includes('quota') || error.message.includes('limit')) {
+        console.warn('Gemini API クォータ制限 - フォールバック応答を使用');
+      } else if (error.message.includes('permission') || error.message.includes('auth')) {
+        console.error('Gemini API 認証エラー - 設定を確認してください');
+      }
+    }
     
-    return {
-      reply: fallbackReply,
-      summary1line: fallbackSummary,
-    };
+    // フォールバック応答を返す
+    return generateFallbackResponse(runData, streak);
   }
 }
 
