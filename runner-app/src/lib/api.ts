@@ -1,6 +1,7 @@
 // API クライアント
+import { getIdToken } from './auth';
 
-const API_BASE_URL = 'https://runner-api-v2-804900870445.asia-northeast1.run.app';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'https://runner-api-v2-804900870445.asia-northeast1.run.app';
 
 export interface RunRequest {
   distance: number;
@@ -42,11 +43,14 @@ export interface FeedResponse {
 
 // ランニング記録を送信してAI応答を取得
 export async function submitRun(data: RunRequest): Promise<RunResponse> {
+  const idToken = await getIdToken();
+  
   const response = await fetch(`${API_BASE_URL}/api/run`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-user-id': 'demo-user',
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': 'demo-user', // 後でFirebase UIDに置き換え
       'x-display-name': 'Runner',
     },
     body: JSON.stringify(data),
@@ -62,9 +66,12 @@ export async function submitRun(data: RunRequest): Promise<RunResponse> {
 
 // フィードデータを取得
 export async function getFeed(): Promise<FeedResponse> {
+  const idToken = await getIdToken();
+  
   const response = await fetch(`${API_BASE_URL}/api/feed`, {
     headers: {
-      'x-user-id': 'demo-user',
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': 'demo-user', // 後でFirebase UIDに置き換え
     },
   });
 

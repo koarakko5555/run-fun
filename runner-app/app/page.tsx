@@ -1,9 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { submitRun, getFeed, checkHealth, RunRequest } from '../src/lib/api';
+import { useAuth } from '../src/contexts/AuthContext';
 
 export default function Home() {
+  const { user, loading, signOut } = useAuth();
+  const router = useRouter();
   const [runData, setRunData] = useState<RunRequest>({
     distance: 0,
     duration: 0,
@@ -12,6 +16,29 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [response, setResponse] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // ローディング中
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">読み込み中...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // 未認証の場合はログインページにリダイレクト
+  React.useEffect(() => {
+    if (!loading && !user) {
+      router.push('/login');
+    }
+  }, [loading, user, router]);
+
+  if (!user) {
+    return null;
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,16 +78,39 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
       <div className="max-w-4xl mx-auto">
-        <div className="text-center mb-8">
-          <h1 className="text-6xl font-bold text-gray-800 mb-4">
-            Hello Friend! 👋
-          </h1>
-          <p className="text-xl text-gray-600 mb-8">
-            イマジナリーフレンズと一緒に走ろう
-          </p>
+        {/* ヘッダー */}
+        <div className="flex justify-between items-center mb-8">
+          <div className="text-center flex-1">
+            <h1 className="text-5xl font-bold text-gray-800 mb-2">
+              Hello {user.displayName || 'Friend'}! 👋
+            </h1>
+            <p className="text-xl text-gray-600">
+              イマジナリーフレンズと一緒に走ろう
+            </p>
+          </div>
+          <div className="ml-4">
+            <div className="bg-white rounded-lg shadow p-4 min-w-[200px]">
+              <div className="text-sm text-gray-600 mb-2">ログイン中</div>
+              <div className="font-medium text-gray-800 mb-3">{user.displayName || 'ユーザー'}</div>
+              <div className="space-y-2">
+                <button
+                  onClick={() => router.push('/settings')}
+                  className="w-full bg-gray-500 text-white py-2 px-4 rounded-md hover:bg-gray-600 transition-colors text-sm"
+                >
+                  設定
+                </button>
+                <button
+                  onClick={() => signOut()}
+                  className="w-full bg-red-500 text-white py-2 px-4 rounded-md hover:bg-red-600 transition-colors text-sm"
+                >
+                  ログアウト
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-8">
+        <div className="space-y-8">
           {/* 入力フォーム */}
           <div className="bg-white rounded-lg shadow-lg p-6">
             <h2 className="text-2xl font-semibold text-gray-700 mb-6">
@@ -128,21 +178,6 @@ export default function Home() {
               </button>
             </form>
 
-            {/* テストボタン */}
-            <div className="mt-6 space-y-2">
-              <button
-                onClick={handleHealthCheck}
-                className="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700"
-              >
-                API ヘルスチェック
-              </button>
-              <button
-                onClick={handleTestFeed}
-                className="w-full bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700"
-              >
-                フィードデータ取得テスト
-              </button>
-            </div>
           </div>
 
           {/* レスポンス表示 */}
