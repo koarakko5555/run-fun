@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { RunRequest, RunResponse, FeedResponse } from './types';
+import { RunRequest, RunResponse, FeedResponse, GoalRequest, GoalResponse } from './types';
 
 // 環境変数の読み込み
 dotenv.config();
@@ -11,7 +11,7 @@ const isProduction = process.env.NODE_ENV === 'production' && process.env.GCP_PR
 console.log(`🌍 Environment: ${isProduction ? 'Production' : 'Development (Local DB)'}`);
 
 // 条件分岐でデータベースサービスをインポート
-let userService: any, runService: any, conversationService: any;
+let userService: any, runService: any, conversationService: any, goalService: any;
 let generateAIResponse: any, generateNextSuggestion: any;
 
 if (isProduction) {
@@ -21,6 +21,7 @@ if (isProduction) {
     userService = dbModule.userService;
     runService = dbModule.runService;
     conversationService = dbModule.conversationService;
+    goalService = dbModule.goalService;
     generateAIResponse = aiModule.generateAIResponse;
     generateNextSuggestion = aiModule.generateNextSuggestion;
     console.log('✅ Production database modules loaded');
@@ -34,10 +35,11 @@ if (isProduction) {
     userService = localDbModule.userService;
     runService = localDbModule.runService;
     conversationService = localDbModule.conversationService;
+    goalService = localDbModule.goalService;
     console.log('✅ Local database modules loaded');
     
     // AI機能のフォールバック（ローカル開発用）
-    generateAIResponse = async (runData: any, recentRuns: any, streak: number) => {
+    generateAIResponse = async (runData: any, recentRuns: any, streak: number, userGoal: any = null) => {
       const encouragements = [
         '素晴らしい走りだったね！今日も一緒に走れて楽しかった',
         'いいペースで走れたね！とても安定していたよ',
@@ -47,14 +49,38 @@ if (isProduction) {
       
       const randomEncouragement = encouragements[Math.floor(Math.random() * encouragements.length)];
       
+      // 目標がある場合は目標に言及
+      let goalMessage = '';
+      if (userGoal && userGoal.isActive) {
+        goalMessage = ` 「${userGoal.title}」に向けて順調だね！`;
+      }
+      
       return {
-        reply: `${randomEncouragement}🏃‍♂️ ${runData.distance}kmを${runData.duration}分で走ったね！`,
+        reply: `${randomEncouragement}🏃‍♂️ ${runData.distance}kmを${runData.duration}分で走ったね！${goalMessage}`,
         summary1line: `継続${streak + 1}日目、前回比+${(runData.distance - 5).toFixed(1)}km、明日は${Math.round(runData.duration * 0.8)}分ゆるジョグがおすすめ`
       };
     };
     
-    generateNextSuggestion = (runData: any, streak: number) => 
-      `明日は${Math.round(runData.duration * 0.8)}分のゆるジョグで体を整えよう！`;
+    generateNextSuggestion = (runData: any, streak: number, userGoal: any = null) => {
+      const baseTime = Math.round(runData.duration * 0.8);
+      
+      if (userGoal && userGoal.isActive) {
+        // 目標がある場合は目標を考慮した提案
+        const goalTitle = userGoal.title;
+        if (goalTitle.includes('ハーフマラソン') || goalTitle.includes('21km')) {
+          return `「${goalTitle}」に向けて、明日は${baseTime + 5}分で距離を伸ばそう！`;
+        } else if (goalTitle.includes('フルマラソン') || goalTitle.includes('42km')) {
+          return `「${goalTitle}」への道のり、明日は${baseTime + 10}分で持久力アップ！`;
+        } else if (goalTitle.includes('毎日') || goalTitle.includes('継続')) {
+          return `「${goalTitle}」のため、明日も${baseTime}分で継続しよう！`;
+        } else {
+          return `「${goalTitle}」に向けて、明日は${baseTime}分のペースで頑張ろう！`;
+        }
+      }
+      
+      // 目標がない場合は通常の提案
+      return `明日は${baseTime}分のゆるジョグで体を整えよう！`;
+    };
       
   } catch (error) {
     console.error('❌ Failed to load local modules:', error);
@@ -197,13 +223,22 @@ app.post('/api/run', async (req, res) => {
     // 連続日数計算
     const streak = await runService.calculateStreak(userId);
     
+    // ユーザーの目標を取得
+    let userGoal = null;
+    try {
+      userGoal = await goalService.getUserGoal(userId);
+    } catch (goalError) {
+      console.warn('目標取得でエラーが発生しました:', goalError);
+    }
+
     // AI応答生成（エラーハンドリング強化）
     let reply, summary1line;
     try {
       const aiResponse = await generateAIResponse(
         { distance, duration, mood },
         recentRuns,
-        streak
+        streak,
+        userGoal
       );
       reply = aiResponse.reply;
       summary1line = aiResponse.summary1line;
@@ -223,8 +258,8 @@ app.post('/api/run', async (req, res) => {
       summary1line
     );
     
-    // 次の提案生成
-    const nextSuggestion = generateNextSuggestion({ distance, duration, mood }, streak);
+    // 次の提案生成（目標を考慮）
+    const nextSuggestion = generateNextSuggestion({ distance, duration, mood }, streak, userGoal);
     
     // ユーザーの連続日数更新
     await userService.updateUser(userId, {
@@ -313,6 +348,171 @@ app.get('/api/feed', async (req, res) => {
     });
   }
 });
+
+// GET /api/goal - 現在の目標取得
+app.get('/api/goal', async (req, res) => {
+  try {
+    const userId = req.headers['x-user-id'] as string || 'demo-user';
+    
+    const goal = await goalService.getUserGoal(userId);
+    
+    // 目標がある場合はAIフィードバックを生成
+    let feedback: string | undefined = undefined;
+    if (goal && goal.isActive) {
+      // 最近のランニング記録を取得してフィードバック生成
+      const recentRuns = await runService.getRecentRuns(userId, 7);
+      const streak = await runService.calculateStreak(userId);
+      
+      feedback = await generateGoalFeedback(goal, recentRuns, streak);
+    }
+    
+    const response: GoalResponse = {
+      goal,
+      feedback
+    };
+    
+    res.json(response);
+    
+  } catch (error) {
+    console.error('GET /api/goal error:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+      message: 'Failed to fetch goal data'
+    });
+  }
+});
+
+// POST /api/goal - 目標設定・更新
+app.post('/api/goal', async (req, res) => {
+  try {
+    const { title, description, deadline }: GoalRequest = req.body;
+    
+    // バリデーション
+    if (!title || title.trim().length === 0) {
+      return res.status(400).json({
+        error: 'Missing required fields',
+        message: 'title is required'
+      });
+    }
+    
+    if (title.length > 200) {
+      return res.status(400).json({
+        error: 'Invalid title',
+        message: 'title must be less than 200 characters'
+      });
+    }
+    
+    const userId = req.headers['x-user-id'] as string || 'demo-user';
+    
+    // 既存の目標があれば無効化（1ユーザー1目標）
+    await goalService.deactivateUserGoals(userId);
+    
+    // 新しい目標を作成
+    const goalData = {
+      title: title.trim(),
+      description: description?.trim() || undefined,
+      deadline: deadline ? new Date(deadline) : undefined
+    };
+    
+    const goal = await goalService.createGoal(userId, goalData);
+    
+    // AIフィードバックを生成
+    const recentRuns = await runService.getRecentRuns(userId, 7);
+    const streak = await runService.calculateStreak(userId);
+    const feedback = await generateGoalFeedback(goal, recentRuns, streak);
+    
+    const response: GoalResponse = {
+      goal,
+      feedback
+    };
+    
+    res.json(response);
+    
+  } catch (error) {
+    console.error('POST /api/goal error:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+      message: 'Failed to create goal'
+    });
+  }
+});
+
+// PUT /api/goal/complete - 目標達成マーク
+app.put('/api/goal/complete', async (req, res) => {
+  try {
+    const userId = req.headers['x-user-id'] as string || 'demo-user';
+    
+    const goal = await goalService.completeUserGoal(userId);
+    
+    if (!goal) {
+      return res.status(404).json({
+        error: 'Goal not found',
+        message: 'No active goal found for user'
+      });
+    }
+    
+    // 達成おめでとうメッセージを生成
+    const feedback = `🎉 おめでとう！「${goal.title}」を達成したね！本当に素晴らしい努力だった。次の目標も一緒に頑張ろう！`;
+    
+    const response: GoalResponse = {
+      goal,
+      feedback
+    };
+    
+    res.json(response);
+    
+  } catch (error) {
+    console.error('PUT /api/goal/complete error:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+      message: 'Failed to complete goal'
+    });
+  }
+});
+
+// 目標に対するAIフィードバック生成関数
+async function generateGoalFeedback(goal: any, recentRuns: any[], streak: number): Promise<string> {
+  try {
+    // シンプルな励ましメッセージ生成
+    const encouragements = [
+      `「${goal.title}」に向けて頑張ってるね！`,
+      `目標の「${goal.title}」、とても素晴らしい目標だと思う！`,
+      `「${goal.title}」への道のり、一歩ずつ進んでいこう！`,
+      `目標達成に向けて、今の調子で続けていこう！`
+    ];
+    
+    const baseMessage = encouragements[Math.floor(Math.random() * encouragements.length)];
+    
+    // 連続日数に応じた追加メッセージ
+    let streakMessage = '';
+    if (streak > 0) {
+      if (streak >= 7) {
+        streakMessage = ` ${streak}日連続は本当にすごい！🔥`;
+      } else if (streak >= 3) {
+        streakMessage = ` ${streak}日連続で順調だね！`;
+      } else {
+        streakMessage = ` 継続していて偉いよ！`;
+      }
+    }
+    
+    // 最近の記録に応じたメッセージ
+    let recentMessage = '';
+    if (recentRuns.length > 0) {
+      const totalDistance = recentRuns.reduce((sum, run) => sum + run.distance, 0);
+      if (totalDistance > 20) {
+        recentMessage = ' 最近よく走れてるね！';
+      } else if (totalDistance > 10) {
+        recentMessage = ' いいペースで続けられてるね！';
+      }
+    }
+    
+    return baseMessage + streakMessage + recentMessage;
+    
+  } catch (error) {
+    console.warn('Goal feedback generation error:', error);
+    return `「${goal.title}」に向けて頑張ってるね！一緒に達成しよう！`;
+  }
+}
 
 // エラーハンドリング
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {

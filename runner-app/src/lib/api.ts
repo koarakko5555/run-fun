@@ -41,6 +41,30 @@ export interface FeedResponse {
   streak: number;
 }
 
+// 目標関連の型
+export interface Goal {
+  id: string;
+  userId: string;
+  title: string;
+  description?: string;
+  deadline?: string;
+  isActive: boolean;
+  isCompleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GoalRequest {
+  title: string;
+  description?: string;
+  deadline?: string;
+}
+
+export interface GoalResponse {
+  goal: Goal | null;
+  feedback?: string;
+}
+
 // ランニング記録を送信してAI応答を取得
 export async function submitRun(data: RunRequest): Promise<RunResponse> {
   const idToken = await getIdToken();
@@ -89,6 +113,67 @@ export async function checkHealth(): Promise<{ status: string }> {
   
   if (!response.ok) {
     throw new Error('API is not healthy');
+  }
+
+  return response.json();
+}
+
+// 目標取得
+export async function getGoal(): Promise<GoalResponse> {
+  const idToken = await getIdToken();
+  
+  const response = await fetch(`${API_BASE_URL}/api/goal`, {
+    headers: {
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': 'demo-user',
+    },
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Failed to fetch goal');
+  }
+
+  return response.json();
+}
+
+// 目標設定・更新
+export async function setGoal(data: GoalRequest): Promise<GoalResponse> {
+  const idToken = await getIdToken();
+  
+  const response = await fetch(`${API_BASE_URL}/api/goal`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': 'demo-user',
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Failed to set goal');
+  }
+
+  return response.json();
+}
+
+// 目標達成マーク
+export async function completeGoal(): Promise<GoalResponse> {
+  const idToken = await getIdToken();
+  
+  const response = await fetch(`${API_BASE_URL}/api/goal/complete`, {
+    method: 'PUT',
+    headers: {
+      'Authorization': idToken ? `Bearer ${idToken}` : '',
+      'x-user-id': 'demo-user',
+    },
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Failed to complete goal');
   }
 
   return response.json();

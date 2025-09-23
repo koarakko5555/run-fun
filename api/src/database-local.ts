@@ -1,10 +1,11 @@
-import { User, Run, Conversation } from './types';
+import { User, Run, Conversation, Goal } from './types';
 
 // ローカル用メモリストレージ
 const localDB = {
   users: new Map<string, User>(),
   runs: new Map<string, Run>(),
   conversations: new Map<string, Conversation>(),
+  goals: new Map<string, Goal>(),
 };
 
 // ユニークIDの生成
@@ -159,11 +160,82 @@ export const conversationService = {
   },
 };
 
+// 目標関連の操作
+export const goalService = {
+  // ユーザーの現在の目標取得
+  async getUserGoal(userId: string): Promise<Goal | null> {
+    const userGoals = Array.from(localDB.goals.values())
+      .filter(goal => goal.userId === userId && goal.isActive)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    
+    return userGoals[0] || null;
+  },
+
+  // 目標作成
+  async createGoal(userId: string, goalData: {
+    title: string;
+    description?: string;
+    deadline?: Date;
+  }): Promise<Goal> {
+    const id = generateId('goal');
+    
+    const newGoal: Goal = {
+      id,
+      userId,
+      title: goalData.title,
+      description: goalData.description,
+      deadline: goalData.deadline,
+      isActive: true,
+      isCompleted: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    
+    localDB.goals.set(id, newGoal);
+    return newGoal;
+  },
+
+  // ユーザーの既存目標を無効化（1ユーザー1目標）
+  async deactivateUserGoals(userId: string): Promise<void> {
+    const userGoals = Array.from(localDB.goals.values())
+      .filter(goal => goal.userId === userId && goal.isActive);
+    
+    for (const goal of userGoals) {
+      const updatedGoal = {
+        ...goal,
+        isActive: false,
+        updatedAt: new Date(),
+      };
+      localDB.goals.set(goal.id, updatedGoal);
+    }
+  },
+
+  // 目標達成マーク
+  async completeUserGoal(userId: string): Promise<Goal | null> {
+    const activeGoal = await this.getUserGoal(userId);
+    
+    if (!activeGoal) {
+      return null;
+    }
+    
+    const completedGoal = {
+      ...activeGoal,
+      isCompleted: true,
+      isActive: false,
+      updatedAt: new Date(),
+    };
+    
+    localDB.goals.set(activeGoal.id, completedGoal);
+    return completedGoal;
+  },
+};
+
 // デバッグ用: ローカルDBの状態確認
 export const debugLocalDB = () => {
   console.log('Local DB Status:', {
     users: localDB.users.size,
     runs: localDB.runs.size,
-    conversations: localDB.conversations.size
+    conversations: localDB.conversations.size,
+    goals: localDB.goals.size
   });
 };

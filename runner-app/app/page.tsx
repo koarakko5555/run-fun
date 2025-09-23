@@ -93,6 +93,12 @@ export default function Home() {
               <div className="font-medium text-gray-800 mb-3">{user.displayName || 'ユーザー'}</div>
               <div className="space-y-2">
                 <button
+                  onClick={() => router.push('/goals')}
+                  className="w-full bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 transition-colors text-sm"
+                >
+                  🎯 目標
+                </button>
+                <button
                   onClick={() => router.push('/settings')}
                   className="w-full bg-gray-500 text-white py-2 px-4 rounded-md hover:bg-gray-600 transition-colors text-sm"
                 >
@@ -129,7 +135,7 @@ export default function Home() {
                     min="0"
                     value={runData.distance || ''}
                     onChange={(e) => setRunData({...runData, distance: parseFloat(e.target.value) || 0})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 placeholder-gray-500"
                     placeholder="例: 5.2"
                   />
                 </div>
@@ -143,7 +149,7 @@ export default function Home() {
                     min="0"
                     value={runData.duration || ''}
                     onChange={(e) => setRunData({...runData, duration: parseInt(e.target.value) || 0})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 placeholder-gray-500"
                     placeholder="例: 30"
                   />
                 </div>

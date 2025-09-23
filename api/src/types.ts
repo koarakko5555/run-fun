@@ -47,8 +47,32 @@ export interface RunResponse {
   nextSuggestion: string;
 }
 
+export interface Goal {
+  id: string;
+  userId: string;
+  title: string; // 例：「3ヶ月後にハーフマラソン完走」
+  description?: string; // 詳細説明（任意）
+  deadline?: Date; // 期限（任意）
+  isActive: boolean; // アクティブかどうか
+  isCompleted: boolean; // ユーザーが達成したかどうか
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface FeedResponse {
   recentRuns: Run[];
   recentConversations: Conversation[];
   streak: number;
+}
+
+// 目標関連のAPI型
+export interface GoalRequest {
+  title: string;
+  description?: string;
+  deadline?: string; // ISO string
+}
+
+export interface GoalResponse {
+  goal: Goal | null;
+  feedback?: string; // AIからの励ましメッセージ
 }
